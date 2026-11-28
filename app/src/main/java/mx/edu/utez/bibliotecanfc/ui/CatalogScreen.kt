@@ -1,6 +1,7 @@
 package mx.edu.utez.bibliotecanfc.ui
 
 import android.net.Uri
+import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.FileProvider
@@ -60,7 +61,6 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.io.File
-import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -246,10 +246,19 @@ private fun AddBookDialog(onDismiss: () -> Unit, onSave: (String, String, String
             }
             selectedCover = result.getOrNull()
             coverError = result.exceptionOrNull()?.let { error ->
-                if (error is IOException && error.message?.contains("demasiado grande", ignoreCase = true) == true) {
-                    "La imagen es demasiado grande. Elige una más pequeña o toma otra foto."
-                } else {
-                    "No pudimos abrir esa imagen. Elige otro archivo o toma una foto."
+                val mimeType = runCatching { context.contentResolver.getType(uri) }.getOrNull()
+                Log.e("LibroNFC", "Falló el procesamiento de portada (${error.javaClass.simpleName}); tipo=$mimeType", error)
+                when ((error as? CoverImageException)?.issue) {
+                    CoverImageIssue.ACCESS_DENIED -> "No pudimos acceder a esa imagen. Vuelve a elegirla e inténtalo otra vez."
+                    CoverImageIssue.FILE_UNAVAILABLE -> "El archivo ya no está disponible. Selecciónalo de nuevo o toma otra foto."
+                    CoverImageIssue.INVALID_IMAGE -> "El archivo no contiene una imagen válida o el formato no es compatible."
+                    CoverImageIssue.SOURCE_TOO_LARGE -> "La imagen ocupa demasiado espacio. Elige una más pequeña o toma otra foto."
+                    CoverImageIssue.ENCODING_FAILED -> "No pudimos preparar esa imagen. Prueba con otro archivo o toma otra foto."
+                    null -> if (error is SecurityException) {
+                        "No pudimos acceder a esa imagen. Vuelve a elegirla e inténtalo otra vez."
+                    } else {
+                        "No pudimos preparar esa imagen. Prueba con otro archivo o toma otra foto."
+                    }
                 }
             }
             processingCover = false

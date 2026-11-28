@@ -235,7 +235,11 @@ private fun StudentLoanPreview(loan: LoanSummary) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(loan.bookTitle, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Text(loan.author, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                StatusPill(if (loan.dueAtMillis < System.currentTimeMillis()) "Devolución pendiente" else "Devolver antes del ${formatDate(loan.dueAtMillis)}", overdue = loan.dueAtMillis < System.currentTimeMillis())
+                if (loan.dueAtMillis <= System.currentTimeMillis()) {
+                    Text("Vencido · devuélvelo para pedir otro libro", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
+                } else {
+                    StatusPill("Devolver antes del ${formatDate(loan.dueAtMillis)}")
+                }
             }
         }
     }
@@ -251,7 +255,7 @@ private fun AdminLoanPreview(loan: LoanSummary) {
                 Text("Alumno · ${loan.borrowerId}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text("Entrega: ${formatDate(loan.dueAtMillis)}", style = MaterialTheme.typography.labelSmall)
             }
-            StatusPill(if (loan.dueAtMillis < System.currentTimeMillis()) "Vencido" else "Activo", overdue = loan.dueAtMillis < System.currentTimeMillis())
+                StatusPill(if (loan.dueAtMillis <= System.currentTimeMillis()) "Vencido" else "Activo", overdue = loan.dueAtMillis <= System.currentTimeMillis())
         }
     }
 }

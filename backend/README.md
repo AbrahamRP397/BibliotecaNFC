@@ -49,14 +49,15 @@ Todas las rutas excepto `GET /api/health` requieren HTTP Basic. En producción, 
 - `PUT /api/books/{id}/image`: solo administrador; recibe una parte multipart llamada `file`. Admite JPEG y PNG válidos de hasta 2 MiB y persiste la imagen en MySQL.
 - `GET /api/books/{id}/image`: alumno y administrador autenticados; entrega el binario con su tipo de contenido. Responde 404 si el libro no tiene portada.
 - `GET /api/loans`: el administrador consulta el historial; un alumno solo recibe sus propios movimientos.
-- `POST /api/loans` y `POST /api/loans/return`: solo alumno autenticado. La identidad del prestatario se deriva de la autenticación; el administrador no puede solicitar ni devolver libros.
+- `POST /api/loans`: solo alumno autenticado. La identidad del prestatario se deriva de la autenticación. Si el alumno tiene un préstamo activo cuyo vencimiento ya llegó, la API responde HTTP 409 y no permite una nueva solicitud.
+- `POST /api/loans/return`: solo alumno autenticado. La devolución sigue permitida aunque el préstamo haya vencido; una vez registrada, se levanta la retención para futuras solicitudes. El administrador no puede solicitar ni devolver libros.
 - `/api/students`: solo administrador. `GET /api/students` admite búsqueda opcional `query`; `GET /api/students/{matricula}` consulta una cuenta; `POST` crea alumno; `PUT /{matricula}` actualiza nombre/estado y puede restablecer contraseña; `DELETE /{matricula}` desactiva la cuenta, sujeto a la regla de préstamos pendientes.
 
 La contraseña inicial de un alumno debe tener al menos 12 caracteres. No se devuelve ni se almacena en texto claro: se cifra con BCrypt.
 
 ## Pruebas
 
-Las pruebas automatizadas cubren autenticación, permisos de libros y préstamos, aislamiento de movimientos, gestión y desactivación de alumnos, bloqueo por préstamos pendientes, y carga/consulta de imágenes con MIME, tamaño y permisos. Deben repetirse después de cada cambio del backend con `./mvnw test`.
+Las pruebas automatizadas cubren autenticación, permisos de libros y préstamos, aislamiento de movimientos, gestión y desactivación de alumnos, bloqueo al vencimiento y devolución posterior, y carga/consulta de imágenes con MIME, tamaño y permisos. Deben repetirse después de cada cambio del backend con `./mvnw test`.
 
 ## Antes de usar información real
 

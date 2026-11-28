@@ -12,6 +12,9 @@ import androidx.activity.compose.setContent
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.viewmodel.compose.viewModel
 import mx.edu.utez.bibliotecanfc.presentation.LibraryViewModel
 import mx.edu.utez.bibliotecanfc.presentation.LibraryViewModelFactory
@@ -19,6 +22,8 @@ import mx.edu.utez.bibliotecanfc.presentation.NfcAction
 import mx.edu.utez.bibliotecanfc.presentation.NfcResult
 import mx.edu.utez.bibliotecanfc.data.LibraryApi
 import mx.edu.utez.bibliotecanfc.data.LibraryDatabase
+import mx.edu.utez.bibliotecanfc.data.AppSettingsStore
+import mx.edu.utez.bibliotecanfc.data.LoanReminderScheduler
 import mx.edu.utez.bibliotecanfc.data.RememberedSessionStore
 import mx.edu.utez.bibliotecanfc.ui.LibraryApp
 import java.nio.charset.Charset
@@ -38,16 +43,32 @@ class MainActivity : ComponentActivity() {
         nfcAdapter = NfcAdapter.getDefaultAdapter(this)
         val dao = LibraryDatabase.getInstance(applicationContext).bookDao()
         val sessionStore = RememberedSessionStore(applicationContext)
+        val appSettingsStore = AppSettingsStore(applicationContext)
+        val loanReminderScheduler = LoanReminderScheduler(applicationContext)
 
         setContent {
+            var darkTheme by remember { mutableStateOf(appSettingsStore.isDarkThemeEnabled()) }
             val libraryViewModel: LibraryViewModel = viewModel(
-                factory = LibraryViewModelFactory(dao, LibraryApi.service, sessionStore)
+                factory = LibraryViewModelFactory(
+                    dao,
+                    LibraryApi.service,
+                    sessionStore,
+                    appSettingsStore,
+                    loanReminderScheduler
+                )
             )
             val nfcAction by libraryViewModel.nfcAction.collectAsState()
             SideEffect {
                 configureNfc(nfcAction, libraryViewModel::onNfcResult)
             }
-            LibraryApp(viewModel = libraryViewModel)
+            LibraryApp(
+                viewModel = libraryViewModel,
+                darkTheme = darkTheme,
+                onDarkThemeChange = { enabled ->
+                    darkTheme = enabled
+                    appSettingsStore.setDarkThemeEnabled(enabled)
+                }
+            )
         }
     }
 

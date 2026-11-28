@@ -106,7 +106,7 @@ fun LoansScreen(
 
 @Composable
 private fun LoanHistoryCard(loan: LoanSummary, isAdmin: Boolean, now: Long, onOpen: () -> Unit) {
-    val overdue = loan.isActive && loan.dueAtMillis < now
+    val overdue = loan.isActive && loan.dueAtMillis <= now
     val status = when {
         !loan.isActive -> "Devuelto"
         overdue -> "Vencido"
@@ -139,7 +139,7 @@ private fun StatusChip(status: String, overdue: Boolean) {
 
 @Composable
 private fun LoanDetailDialog(loan: LoanSummary, isAdmin: Boolean, onDismiss: () -> Unit) {
-    val overdue = loan.isActive && loan.dueAtMillis < System.currentTimeMillis()
+    val overdue = loan.isActive && loan.dueAtMillis <= System.currentTimeMillis()
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Detalle del préstamo") },

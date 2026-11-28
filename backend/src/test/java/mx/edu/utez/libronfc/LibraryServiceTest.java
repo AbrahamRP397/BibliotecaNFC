@@ -1,7 +1,9 @@
 package mx.edu.utez.libronfc;
 
 import mx.edu.utez.libronfc.dto.LoanDto;
+import org.springframework.beans.factory.annotation.Autowired;
 import mx.edu.utez.libronfc.service.LibraryService;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -19,6 +21,9 @@ class LibraryServiceTest {
     @Autowired
     private LibraryService store;
 
+    @Autowired
+    private JdbcTemplate jdbc;
+
     @Test
     void allowsBorrowAndReturnForTheSameStudent() {
         LoanDto loan = store.borrow(1, "S100");
@@ -34,6 +39,21 @@ class LibraryServiceTest {
     @Test
     void rejectsBorrowingAnUnavailableBook() {
         assertThrows(ResponseStatusException.class, () -> store.borrow(2, "S100"));
+    }
+
+    @Test
+    void blocksNewLoansAtDueTimeButAllowsReturnAndUnlocksAfterReturn() {
+        LoanDto overdueLoan = store.borrow(1, "S100");
+        jdbc.update("UPDATE loans SET due_at_millis = ? WHERE id = ?",
+                System.currentTimeMillis() - 1L, overdueLoan.id());
+
+        ResponseStatusException blocked = assertThrows(ResponseStatusException.class,
+                () -> store.borrow(3, "S100"));
+        assertEquals(409, blocked.getStatusCode().value());
+
+        LoanDto returned = store.returnBook(1, "S100");
+        assertNotNull(returned.returnedAtMillis());
+        assertEquals(3, store.borrow(3, "S100").bookId());
     }
 
     @Test

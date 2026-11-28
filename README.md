@@ -1,6 +1,6 @@
 # LibroNFC
 
-Aplicación Android nativa en Kotlin para consultar el catálogo de la biblioteca y gestionar préstamos y devoluciones con etiquetas NFC. Incluye perfiles separados para alumnos y administración, una API Spring Boot conectada a MySQL en Railway, portadas compartidas entre dispositivos y una función de recomendación llamada **Lectura Sorpresa**.
+Aplicación Android nativa en Kotlin para consultar el catálogo de la biblioteca y gestionar préstamos y devoluciones con etiquetas NFC. Incluye perfiles separados para alumnos y administración, una API Spring Boot conectada a MySQL en Railway, portadas compartidas entre dispositivos, recordatorios locales y una función de recomendación llamada **Lectura Sorpresa**.
 
 ## Estructura del proyecto
 
@@ -20,6 +20,8 @@ Aplicación Android nativa en Kotlin para consultar el catálogo de la bibliotec
 
 **Administrador:** administra el catálogo, registra libros y vincula etiquetas NFC; administra cuentas de alumnos y consulta historiales. No puede solicitar ni devolver libros desde la aplicación. El sistema impide desactivar a un alumno mientras tenga préstamos pendientes, tanto al usar la opción de desactivación como al editar su estado; la API devuelve un conflicto con una explicación para registrar primero la devolución.
 
+Cada préstamo dura 14 días. Desde el momento en que vence un préstamo activo, la API bloquea nuevas solicitudes del mismo alumno y explica qué libro debe devolver. La sanción no desactiva la cuenta ni impide registrar la devolución; al devolver el libro, se pueden solicitar libros nuevamente. No se aplican multas monetarias.
+
 El NFC se usa únicamente con etiquetas de libros; el inicio de sesión requiere usuario o matrícula y contraseña. Las cuentas desactivadas conservan su historial, pero ya no pueden iniciar sesión.
 
 ## Portadas de libros
@@ -27,6 +29,12 @@ El NFC se usa únicamente con etiquetas de libros; el inicio de sesión requiere
 Al agregar un libro, administración puede seleccionar una imagen desde documentos/archivos o tomar una foto. Android la reduce y comprime antes de enviarla; el backend acepta JPEG o PNG de hasta 2 MiB y guarda los bytes y el tipo de contenido en MySQL. Los listados del catálogo no incluyen esos bytes: cada dispositivo autorizado consulta la portada por el API, por lo que la imagen persiste y se comparte entre dispositivos. Si un libro no tiene imagen, se muestra una portada decorativa.
 
 La cámara usa `TakePicture` y `FileProvider` con una ruta de caché restringida, siguiendo el patrón del ejemplo docente `CamaraApp`; para archivos se usa el selector nativo de Android `OpenDocument`.
+
+No se solicitan permisos generales de cámara ni almacenamiento: la cámara del sistema escribe en el archivo temporal autorizado por `FileProvider`, y el selector concede acceso solo al archivo que la persona elige. El permiso adicional de notificaciones se solicita únicamente cuando se activa esa función en Android 13 o posterior.
+
+## Ajustes y recordatorios
+
+La pestaña **Ajustes** permite cambiar entre tema claro y oscuro. La preferencia se guarda en SharedPreferences del dispositivo, siguiendo el ejemplo `PruebaPersistencia` del profesor; no se escribe en Room ni en MySQL. Los alumnos pueden activar recordatorios locales con WorkManager para sus préstamos: uno aproximadamente un día antes y otro al llegar la fecha límite. Android 13 o posterior pide permiso de notificaciones cuando el usuario activa la opción. Como Android administra cuándo ejecuta el trabajo en segundo plano, la entrega puede retrasarse; no son notificaciones push del servidor y se actualizan cuando la app sincroniza los préstamos.
 
 ## Ejecutar el backend localmente
 

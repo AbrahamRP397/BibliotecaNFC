@@ -124,9 +124,13 @@ public class LibraryService {
     @Transactional
     public LoanDto borrow(long bookId, String borrowerId) {
         if (blank(borrowerId)) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La matrícula es obligatoria.");
+        String normalizedBorrower = borrowerId.trim();
+        repository.findOverdueActiveLoan(normalizedBorrower, System.currentTimeMillis()).ifPresent(overdue -> {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Tienes un préstamo vencido («" + overdue.bookTitle() + "»). Devuélvelo para poder solicitar otro libro.");
+        });
         BookDto book = requireBookForUpdate(bookId);
         if (!book.available()) throw new ResponseStatusException(HttpStatus.CONFLICT, "Este libro ya está prestado.");
-        String normalizedBorrower = borrowerId.trim();
         long now = System.currentTimeMillis();
         long dueAt = now + LOAN_DAYS_MILLIS;
         long loanId = repository.insertLoan(book, normalizedBorrower, now, dueAt);

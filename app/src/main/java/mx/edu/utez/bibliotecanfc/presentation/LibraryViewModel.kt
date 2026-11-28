@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import mx.edu.utez.bibliotecanfc.data.ApiAuthState
+import mx.edu.utez.bibliotecanfc.data.AppSettingsStore
 import mx.edu.utez.bibliotecanfc.data.BookDao
 import mx.edu.utez.bibliotecanfc.data.BookDto
 import mx.edu.utez.bibliotecanfc.data.BookEntity
@@ -18,6 +19,7 @@ import mx.edu.utez.bibliotecanfc.data.BookInputDto
 import mx.edu.utez.bibliotecanfc.data.BorrowRequestDto
 import mx.edu.utez.bibliotecanfc.data.LibraryApi
 import mx.edu.utez.bibliotecanfc.data.LibraryApiService
+import mx.edu.utez.bibliotecanfc.data.LoanReminderScheduler
 import mx.edu.utez.bibliotecanfc.data.LoanDto
 import mx.edu.utez.bibliotecanfc.data.LoanSummary
 import mx.edu.utez.bibliotecanfc.data.LoginRequestDto
@@ -55,7 +57,9 @@ sealed interface NfcResult {
 class LibraryViewModel(
     private val bookDao: BookDao,
     private val sessionStore: RememberedSessionStore,
-    private val api: LibraryApiService = LibraryApi.service
+    private val api: LibraryApiService,
+    private val appSettingsStore: AppSettingsStore,
+    private val loanReminderScheduler: LoanReminderScheduler
 ) : ViewModel() {
     private val _books = MutableStateFlow<List<BookEntity>>(emptyList())
     val books: StateFlow<List<BookEntity>> = _books.asStateFlow()
@@ -95,6 +99,9 @@ class LibraryViewModel(
 
     private val _connectionStatus = MutableStateFlow("Sin conexión")
     val connectionStatus: StateFlow<String> = _connectionStatus.asStateFlow()
+
+    private val _loanNotificationsEnabled = MutableStateFlow(appSettingsStore.areLoanNotificationsEnabled())
+    val loanNotificationsEnabled: StateFlow<Boolean> = _loanNotificationsEnabled.asStateFlow()
 
     private val _isRestoringSession = MutableStateFlow(true)
     val isRestoringSession: StateFlow<Boolean> = _isRestoringSession.asStateFlow()
@@ -247,6 +254,12 @@ class LibraryViewModel(
         _transactionMode.value = TransactionMode.BORROW
         _tab.value = LibraryTab.HOME
         _connectionStatus.value = "Sin conexión"
+    }
+
+    fun setLoanNotificationsEnabled(enabled: Boolean) {
+        _loanNotificationsEnabled.value = enabled
+        appSettingsStore.setLoanNotificationsEnabled(enabled)
+        if (enabled) updateLoanReminderSchedule(_loans.value) else loanReminderScheduler.cancelAll()
     }
 
     fun selectTab(tab: LibraryTab) {
@@ -415,6 +428,7 @@ class LibraryViewModel(
             try {
                 val borrowerId = if (_role.value == UserRole.STUDENT) _userId.value else null
                 _loans.value = requireBody(api.listLoans(borrowerId)).map(LoanDto::toSummary)
+                updateLoanReminderSchedule(_loans.value)
             } catch (error: Exception) {
                 if (error is IOException) _connectionStatus.value = "Sin conexión"
                 _message.value = readableError(error, "No se pudo cargar el historial.")
@@ -562,6 +576,7 @@ class LibraryViewModel(
         if (syncedBooks.isNotEmpty()) bookDao.upsertAll(syncedBooks)
         _books.value = bookDao.observeAll().first()
         _loans.value = remoteLoans.map(LoanDto::toSummary)
+        updateLoanReminderSchedule(_loans.value)
         if (_role.value == UserRole.ADMIN) refreshStudents()
         _connectionStatus.value = "Conectado"
     }
@@ -574,6 +589,7 @@ class LibraryViewModel(
     private suspend fun refreshLoansAfterWrite() {
         try {
             _loans.value = requireBody(api.listLoans(_userId.value)).map(LoanDto::toSummary)
+            updateLoanReminderSchedule(_loans.value)
         } catch (_: Exception) {
             if (_loans.value.isEmpty()) loadLoansFromCache()
         }
@@ -581,11 +597,9 @@ class LibraryViewModel(
 
     private suspend fun loadLoansFromCache() {
         val currentUser = _userId.value.orEmpty()
-        val now = System.currentTimeMillis()
         _loans.value = _books.value.asSequence()
-            .filter { !it.available && (_role.value == UserRole.ADMIN || it.borrowerId == currentUser) }
+            .filter { !it.available && it.dueAtMillis != null && (_role.value == UserRole.ADMIN || it.borrowerId == currentUser) }
             .map { book ->
-                val dueAt = book.dueAtMillis ?: now
                 LoanSummary(
                     id = -book.id,
                     bookId = book.id,
@@ -593,10 +607,18 @@ class LibraryViewModel(
                     author = book.author,
                     borrowerId = book.borrowerId.orEmpty(),
                     borrowedAtMillis = null,
-                    dueAtMillis = dueAt,
+                    dueAtMillis = book.dueAtMillis!!,
                     returnedAtMillis = null
                 )
             }.toList()
+    }
+
+    private fun updateLoanReminderSchedule(loans: List<LoanSummary>) {
+        if (_userId.value != null && _role.value == UserRole.STUDENT && _loanNotificationsEnabled.value) {
+            loanReminderScheduler.syncActiveLoans(loans)
+        } else {
+            loanReminderScheduler.cancelAll()
+        }
     }
 
     private fun <T> requireBody(response: Response<T>): T {

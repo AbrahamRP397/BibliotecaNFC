@@ -12,13 +12,17 @@
 - [x] Nueva función **Lectura Sorpresa** para alumnos: botón en Inicio o gesto de agitar el teléfono; propone libros disponibles priorizando categorías no exploradas según historial.
 - [x] La sesión se recuerda cifrada en el dispositivo con Android Keystore; al cerrar sesión se elimina y, al volver a abrir, se valida con el API.
 - [x] Cámara con patrón `TakePicture` y `FileProvider` basado en CamaraApp; selección de archivos con el selector nativo `OpenDocument`.
+- [x] Lectura de portadas en una copia local temporal, con límite de entrada y mensajes distintos para URI inaccesible, archivo ausente, imagen inválida y tamaño excesivo; se conserva el permiso mínimo del selector/cámara.
+- [x] Menú de Ajustes con tema oscuro persistido en SharedPreferences del dispositivo, sin cambios a Room ni MySQL.
+- [x] Recordatorios locales programados con WorkManager aproximadamente un día antes y al vencimiento; Android 13+ solicita permiso cuando se activa la opción.
+- [x] La API impide pedir nuevos libros desde el instante de vencimiento mientras haya un préstamo activo vencido; se permite devolverlo y la retención termina al registrar la devolución. No se cobran multas.
 - [x] Separación de la presentación Android (`data`, `presentation`, `ui`) y del backend (`controller`, `dto`, `service`, `repository`, `config`).
 - [x] Autorización backend por rol, persistencia JDBC, BCrypt y migraciones Flyway para cuentas, préstamos y portadas.
 - [x] Documentación principal y del backend actualizada.
 
 ## Pendiente para la siguiente revisión
 
-- [ ] Abrir el proyecto en Android Studio con Android SDK 37, sincronizar Gradle y compilar/ejecutar la app; el Sandbox no tiene Android SDK, por lo que no fue posible verificar el build Kotlin aquí.
-- [ ] Probar en un teléfono compatible la sesión recordada y el cierre de sesión, además de NFC, cámara, selección de documentos, portadas entre dispositivos y Lectura Sorpresa con botón y sensor.
-- [ ] Después de subir los cambios al repositorio y desplegarlos en Railway, comprobar las migraciones nuevas, la carga/consulta de portadas, el bloqueo HTTP 409 al desactivar alumnos con préstamos pendientes y los permisos por rol.
+- [ ] Abrir el proyecto en Android Studio con Android SDK 37, sincronizar Gradle y compilar/ejecutar la app; la compilación en Sandbox se bloqueó porque no hay Android SDK instalado.
+- [ ] Probar en un teléfono compatible la sesión recordada, NFC, cámara, selector con JPEG/PNG y proveedores de nube, tema oscuro, permiso Android 13+, recordatorios antes/al vencer y cancelación de aviso tras devolver el libro.
+- [ ] Después de subir los cambios al repositorio y desplegarlos en Railway, comprobar la carga/consulta de portadas, el HTTP 409 por préstamos pendientes al desactivar alumnos, el HTTP 409 por préstamo vencido al pedir un libro, que la devolución libera la retención y los permisos por rol.
 - [ ] Antes de usar información escolar real, revisar privacidad, política de contraseñas, recuperación de acceso, permisos institucionales y respaldos de MySQL.

@@ -120,6 +120,12 @@ public class LibraryRepository {
                 this::mapLoan, bookId).stream().findFirst();
     }
 
+    public Optional<LoanDto> findOverdueActiveLoan(String borrowerId, long nowMillis) {
+        return jdbc.query("SELECT " + LOAN_COLUMNS + " FROM loans WHERE LOWER(borrower_id) = LOWER(?) "
+                        + "AND returned_at_millis IS NULL AND due_at_millis <= ? ORDER BY due_at_millis ASC LIMIT 1",
+                this::mapLoan, borrowerId.trim(), nowMillis).stream().findFirst();
+    }
+
     public Optional<LoanDto> findLoan(long id) {
         return jdbc.query("SELECT " + LOAN_COLUMNS + " FROM loans WHERE id = ?", this::mapLoan, id).stream().findFirst();
     }
