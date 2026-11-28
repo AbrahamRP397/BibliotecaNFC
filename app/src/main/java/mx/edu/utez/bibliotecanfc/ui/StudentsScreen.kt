@@ -7,11 +7,15 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.History
@@ -39,6 +43,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import mx.edu.utez.bibliotecanfc.data.StudentDto
@@ -72,7 +78,7 @@ fun StudentsScreen(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("Alumnos", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                    Text("Administra cuentas y consulta su historial.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Administra cuentas y consulta su historial.", color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
                 IconButton(onClick = { showAddDialog = true }) {
                     Icon(Icons.Default.Add, contentDescription = "Agregar alumno", tint = MaterialTheme.colorScheme.primary)
@@ -87,26 +93,26 @@ fun StudentsScreen(
                 singleLine = true,
                 shape = RoundedCornerShape(16.dp)
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("Todos", "Activos", "Inactivos").forEach { option ->
                     androidx.compose.material3.FilterChip(selected = activeFilter == option, onClick = { activeFilter = option }, label = { Text(option) })
                 }
             }
-            Text("${filtered.size} ${if (filtered.size == 1) "alumno" else "alumnos"}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("${filtered.size} ${if (filtered.size == 1) "alumno" else "alumnos"}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
         }
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 16.dp, end = 16.dp, bottom = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(11.dp)
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 18.dp, end = 18.dp, bottom = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             if (filtered.isEmpty()) {
                 item {
                     Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                         Column(Modifier.fillMaxWidth().padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp)) {
                             Icon(Icons.Default.Person, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                            Text(if (query.isBlank()) "Aún no hay alumnos registrados" else "No encontramos alumnos", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                            Text(if (query.isBlank()) "Agrega una cuenta para que pueda ingresar a la app." else "Prueba con otro nombre o matrícula.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(if (query.isBlank()) "Aún no hay alumnos registrados" else "No encontramos alumnos", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, maxLines = 2)
+                            Text(if (query.isBlank()) "Agrega una cuenta para que pueda ingresar a la app." else "Prueba con otro nombre o matrícula.", color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, maxLines = 3)
                             if (query.isBlank()) Button(onClick = { showAddDialog = true }) { Text("Agregar alumno") }
                         }
                     }
@@ -148,7 +154,7 @@ fun StudentsScreen(
         AlertDialog(
             onDismissRequest = { deactivating = null },
             title = { Text("Desactivar cuenta") },
-            text = { Text("${student.fullName} ya no podrá iniciar sesión. Su historial de préstamos se conservará.") },
+            text = { Text("La cuenta ya no podrá iniciar sesión. Su historial de préstamos se conservará.") },
             confirmButton = {
                 TextButton(onClick = { onDeactivateStudent(student); deactivating = null }) { Text("Desactivar") }
             },
@@ -160,28 +166,28 @@ fun StudentsScreen(
 @Composable
 private fun StudentCard(student: StudentDto, onOpen: () -> Unit, onHistory: () -> Unit, onEdit: () -> Unit, onDeactivate: () -> Unit) {
     Card(onClick = onOpen, shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
+        Column(Modifier.fillMaxWidth().heightIn(min = 184.dp).padding(16.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = RoundedCornerShape(15.dp)) {
                     Icon(Icons.Default.Person, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(12.dp))
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text(student.fullName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    Text("Matrícula · ${student.matricula}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(student.fullName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text("Matrícula · ${student.matricula}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 Surface(color = if (student.active) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(10.dp)) {
                     Text(if (student.active) "Activo" else "Inactivo", modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp), style = MaterialTheme.typography.labelSmall)
                 }
             }
-            Text("${student.activeLoanCount} préstamos activos", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("${student.activeLoanCount} préstamos activos", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                 OutlinedButton(onClick = onHistory, modifier = Modifier.weight(1f), shape = RoundedCornerShape(13.dp)) {
                     Icon(Icons.Default.History, contentDescription = null)
                     Spacer(Modifier.width(6.dp))
-                    Text("Historial")
+                    Text("Historial", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                 }
-                TextButton(onClick = onEdit, modifier = Modifier.weight(1f)) { Text("Editar") }
-                if (student.active) TextButton(onClick = onDeactivate, modifier = Modifier.weight(1f)) { Text("Desactivar") }
+                TextButton(onClick = onEdit, modifier = Modifier.weight(1f)) { Text("Editar", maxLines = 1, softWrap = false) }
+                if (student.active) TextButton(onClick = onDeactivate, modifier = Modifier.weight(1f)) { Text("Desactivar", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) } else Spacer(Modifier.weight(1f))
             }
         }
     }
@@ -193,7 +199,7 @@ private fun StudentDetailDialog(student: StudentDto, onDismiss: () -> Unit, onHi
         onDismissRequest = onDismiss,
         title = { Text("Datos del alumno") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.fillMaxWidth().heightIn(max = 380.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(student.fullName, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 Text("Matrícula: ${student.matricula}")
                 Text("Cuenta: ${if (student.active) "Activa" else "Inactiva"}")
@@ -216,11 +222,11 @@ private fun AddStudentDialog(onDismiss: () -> Unit, onSave: (String, String, Str
         onDismissRequest = onDismiss,
         title = { Text("Registrar alumno") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(matricula, { matricula = it }, label = { Text("Matrícula") }, singleLine = true)
-                OutlinedTextField(fullName, { fullName = it }, label = { Text("Nombre completo") }, singleLine = true)
-                OutlinedTextField(password, { password = it }, label = { Text("Contraseña inicial") }, visualTransformation = PasswordVisualTransformation(), singleLine = true)
-                OutlinedTextField(confirmPassword, { confirmPassword = it }, label = { Text("Confirmar contraseña") }, visualTransformation = PasswordVisualTransformation(), singleLine = true)
+            Column(Modifier.fillMaxWidth().heightIn(max = 380.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(matricula, { matricula = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Matrícula") }, singleLine = true)
+                OutlinedTextField(fullName, { fullName = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Nombre completo") }, singleLine = true)
+                OutlinedTextField(password, { password = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Contraseña inicial") }, visualTransformation = PasswordVisualTransformation(), singleLine = true)
+                OutlinedTextField(confirmPassword, { confirmPassword = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Confirmar contraseña") }, visualTransformation = PasswordVisualTransformation(), singleLine = true)
                 Text("La contraseña debe tener al menos 12 caracteres. Compártela directamente con el alumno.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (confirmPassword.isNotEmpty() && password != confirmPassword) Text("Las contraseñas no coinciden.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             }
@@ -240,14 +246,14 @@ private fun EditStudentDialog(student: StudentDto, onDismiss: () -> Unit, onSave
         onDismissRequest = onDismiss,
         title = { Text("Editar alumno") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.fillMaxWidth().heightIn(max = 380.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("Matrícula · ${student.matricula}", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                OutlinedTextField(fullName, { fullName = it }, label = { Text("Nombre completo") }, singleLine = true)
+                OutlinedTextField(fullName, { fullName = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Nombre completo") }, singleLine = true)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked = active, onCheckedChange = { active = it })
                     Text("Cuenta activa")
                 }
-                OutlinedTextField(newPassword, { newPassword = it }, label = { Text("Nueva contraseña (opcional)") }, visualTransformation = PasswordVisualTransformation(), singleLine = true)
+                OutlinedTextField(newPassword, { newPassword = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Nueva contraseña (opcional)") }, visualTransformation = PasswordVisualTransformation(), singleLine = true)
                 Text("Si cambias la contraseña, debe tener al menos 12 caracteres.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         },

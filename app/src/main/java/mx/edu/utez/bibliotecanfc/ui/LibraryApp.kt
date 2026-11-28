@@ -45,6 +45,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import mx.edu.utez.bibliotecanfc.presentation.LibraryTab
 import mx.edu.utez.bibliotecanfc.presentation.LibraryViewModel
@@ -164,9 +165,11 @@ fun LibraryApp(viewModel: LibraryViewModel, darkTheme: Boolean, onDarkThemeChang
                             androidx.compose.foundation.layout.Column {
                                 Text("LibroNFC", fontWeight = FontWeight.Bold)
                                 Text(
-                                    if (role == UserRole.ADMIN) "Administración · $connectionStatus" else "Alumno · $userId · $connectionStatus",
+                                    if (role == UserRole.ADMIN) "Administración · $connectionStatus" else "Alumno · $connectionStatus",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                         },
@@ -183,17 +186,17 @@ fun LibraryApp(viewModel: LibraryViewModel, darkTheme: Boolean, onDarkThemeChang
                             val selected = tab == item
                             val (label, icon) = when (item) {
                                 LibraryTab.HOME -> "Inicio" to Icons.Default.Home
-                                LibraryTab.CATALOG -> "Catálogo" to Icons.Default.LibraryBooks
-                                LibraryTab.SCAN -> "Escanear" to Icons.Default.Contactless
+                                LibraryTab.CATALOG -> "Libros" to Icons.Default.LibraryBooks
+                                LibraryTab.SCAN -> "NFC" to Icons.Default.Contactless
                                 LibraryTab.STUDENTS -> "Alumnos" to Icons.Default.PeopleAlt
-                                LibraryTab.LOANS -> (if (role == UserRole.ADMIN) "Historial" else "Mis préstamos") to Icons.Default.History
+                                LibraryTab.LOANS -> (if (role == UserRole.ADMIN) "Historial" else "Préstamos") to Icons.Default.History
                                 LibraryTab.PROFILE -> "Ajustes" to Icons.Default.Settings
                             }
                             NavigationBarItem(
                                 selected = selected,
                                 onClick = { viewModel.selectTab(item) },
                                 icon = { Icon(icon, contentDescription = label) },
-                                label = { Text(label) }
+                                label = { Text(label, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }
                             )
                         }
                     }
@@ -283,12 +286,12 @@ private fun ProfileScreen(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(14.dp)
     ) {
-        Text("Perfil y ajustes", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text("Ajustes", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         androidx.compose.material3.Card {
             androidx.compose.foundation.layout.Column(Modifier.padding(18.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
                 Text(if (role == UserRole.ADMIN) "Administrador" else "Alumno", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                Text(if (role == UserRole.STUDENT) "Matrícula: $userId" else "Usuario: $userId")
-                Text("Estado de conexión: $connectionStatus", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(if (role == UserRole.STUDENT) "Matrícula: $userId" else "Usuario: $userId", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("Estado de conexión: $connectionStatus", color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
         androidx.compose.material3.Card {
@@ -306,7 +309,7 @@ private fun ProfileScreen(
         if (role == UserRole.STUDENT) androidx.compose.material3.Card {
             androidx.compose.foundation.layout.Column(Modifier.padding(18.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
                 Text("Avisos de préstamos", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                Text("Recibe avisos de tus préstamos: uno aproximadamente un día antes y otro cuando venza la fecha de devolución.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                Text("Recibe avisos de tus préstamos: uno aproximadamente un día antes y otro al vencimiento.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                     androidx.compose.foundation.layout.Column(Modifier.weight(1f)) {
                         Text("Recordatorios locales", fontWeight = FontWeight.Medium)

@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -55,6 +56,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import mx.edu.utez.bibliotecanfc.data.BookEntity
 import java.text.SimpleDateFormat
@@ -96,7 +99,7 @@ fun CatalogScreen(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("Catálogo", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                    Text(if (isAdmin) "Organiza los libros y sus etiquetas." else "Encuentra un libro para tu próxima lectura.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(if (isAdmin) "Organiza los libros y sus etiquetas." else "Encuentra un libro para tu próxima lectura.", color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
                 if (isAdmin) {
                     IconButton(onClick = { showAddDialog = true }) {
@@ -115,12 +118,12 @@ fun CatalogScreen(
             )
             Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 categories.forEach { category ->
-                    FilterChip(selected = categoryFilter == category, onClick = { categoryFilter = category }, label = { Text(category) })
+                    FilterChip(selected = categoryFilter == category, onClick = { categoryFilter = category }, label = { Text(category, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) })
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("Todas", "Disponibles", "Prestados").forEach { status ->
-                    FilterChip(selected = availabilityFilter == status, onClick = { availabilityFilter = status }, label = { Text(status) })
+                    FilterChip(selected = availabilityFilter == status, onClick = { availabilityFilter = status }, label = { Text(status, maxLines = 1, softWrap = false) })
                 }
             }
             if (isAdmin) {
@@ -134,7 +137,7 @@ fun CatalogScreen(
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 16.dp, end = 16.dp, bottom = 20.dp),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 18.dp, end = 18.dp, bottom = 20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             if (filtered.isEmpty()) {
@@ -163,7 +166,7 @@ fun CatalogScreen(
         AlertDialog(
             onDismissRequest = { deletingBook = null },
             title = { Text("Quitar libro") },
-            text = { Text("¿Quieres quitar «${book.title}» del catálogo? Esta acción no se puede deshacer.") },
+            text = { Text("El libro se quitará del catálogo. Esta acción no se puede deshacer.") },
             confirmButton = {
                 TextButton(onClick = { onDeleteBook(book.id); deletingBook = null }) { Text("Quitar") }
             },
@@ -175,15 +178,15 @@ fun CatalogScreen(
 @Composable
 private fun CatalogBookCard(book: BookEntity, isAdmin: Boolean, onBindTag: () -> Unit, onDelete: () -> Unit, onOpenDetails: () -> Unit) {
     Card(onClick = onOpenDetails, shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)) {
-        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(13.dp)) {
                 BookCover(book.title, book.id.toInt(), Modifier.width(76.dp).height(98.dp), bookId = book.id)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Text(book.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    Text(book.author, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(book.category, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                    Text(book.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(book.author, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(book.category, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Surface(color = if (book.available) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.errorContainer, shape = RoundedCornerShape(10.dp)) {
-                        Text(if (book.available) "Disponible" else "Prestado", modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp), style = MaterialTheme.typography.labelSmall)
+                        Text(if (book.available) "Disponible" else "Prestado", modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp), style = MaterialTheme.typography.labelSmall, maxLines = 1)
                     }
                 }
                 if (isAdmin) {
@@ -208,7 +211,7 @@ private fun BookDetailsDialog(book: BookEntity, isAdmin: Boolean, onDismiss: () 
         onDismissRequest = onDismiss,
         title = { Text("Información del libro") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.fillMaxWidth().heightIn(max = 380.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(book.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 Text("Autor: ${book.author}")
                 Text("Categoría: ${book.category}")
@@ -290,15 +293,15 @@ private fun AddBookDialog(onDismiss: () -> Unit, onSave: (String, String, String
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Agregar libro") },
+            title = { Text("Agregar libro") },
         text = {
             Column(
-                modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+                modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                OutlinedTextField(title, { title = it }, label = { Text("Título") }, singleLine = true)
-                OutlinedTextField(author, { author = it }, label = { Text("Autor") }, singleLine = true)
-                OutlinedTextField(category, { category = it }, label = { Text("Categoría") }, singleLine = true)
+                OutlinedTextField(title, { title = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Título") }, singleLine = true)
+                OutlinedTextField(author, { author = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Autor") }, singleLine = true)
+                OutlinedTextField(category, { category = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Categoría") }, singleLine = true)
                 Text("Portada (opcional)", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 selectedCover?.let { cover ->
                     Image(
@@ -373,8 +376,8 @@ private fun CatalogEmptyState(title: String, message: String) {
     Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
         Column(Modifier.fillMaxWidth().padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Icon(Icons.Default.Search, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            Text(message, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(message, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, maxLines = 3, overflow = TextOverflow.Ellipsis)
         }
     }
 }
