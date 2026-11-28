@@ -45,8 +45,9 @@ Todas las rutas excepto `GET /api/health` requieren HTTP Basic. En producción, 
 
 - `POST /api/auth/login`: requiere HTTP Basic; el identificador y rol del cuerpo deben coincidir con la cuenta autenticada.
 - `GET /api/books` y `GET /api/books/{id}`: alumno y administrador. Las respuestas de catálogo no incluyen los bytes de las portadas.
-- `POST /api/books`, `PUT /api/books/{id}/tag` y `DELETE /api/books/{id}`: solo administrador.
+- `POST /api/books`, `PUT /api/books/{id}`, `PUT /api/books/{id}/tag` y `DELETE /api/books/{id}`: solo administrador. La actualización requiere título, autor y categoría.
 - `PUT /api/books/{id}/image`: solo administrador; recibe una parte multipart llamada `file`. Admite JPEG y PNG válidos de hasta 2 MiB y persiste la imagen en MySQL.
+- `DELETE /api/books/{id}/image`: solo administrador; elimina la portada sin quitar el libro ni modificar sus préstamos.
 - `GET /api/books/{id}/image`: alumno y administrador autenticados; entrega el binario con su tipo de contenido. Responde 404 si el libro no tiene portada.
 - `GET /api/loans`: el administrador consulta el historial; un alumno solo recibe sus propios movimientos.
 - `POST /api/loans`: solo alumno autenticado. La identidad del prestatario se deriva de la autenticación. Si el alumno tiene un préstamo activo cuyo vencimiento ya llegó, la API responde HTTP 409 y no permite una nueva solicitud.
@@ -57,7 +58,7 @@ La contraseña inicial de un alumno debe tener al menos 12 caracteres. No se dev
 
 ## Pruebas
 
-Las pruebas automatizadas cubren autenticación, permisos de libros y préstamos, aislamiento de movimientos, gestión y desactivación de alumnos, bloqueo al vencimiento y devolución posterior, y carga/consulta de imágenes con MIME, tamaño y permisos. Deben repetirse después de cada cambio del backend con `./mvnw test`.
+Las pruebas automatizadas cubren autenticación, permisos y edición de libros, préstamos y alumnos, aislamiento de movimientos, bloqueo al vencimiento y devolución posterior, y carga/consulta/eliminación de imágenes con MIME, tamaño y permisos. Deben repetirse después de cada cambio del backend con `./mvnw test`.
 
 ## Antes de usar información real
 

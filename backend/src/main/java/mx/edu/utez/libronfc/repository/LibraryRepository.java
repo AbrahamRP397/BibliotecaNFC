@@ -73,6 +73,11 @@ public class LibraryRepository {
         return findBook(id).orElseThrow();
     }
 
+    public void updateBook(long id, BookInput input) {
+        jdbc.update("UPDATE books SET title = ?, author = ?, category = ? WHERE id = ?",
+                input.title().trim(), input.author().trim(), input.category().trim(), id);
+    }
+
     public void setBookTag(long bookId, String payload) {
         jdbc.update("UPDATE books SET tag_payload = ? WHERE id = ?", payload, bookId);
     }
@@ -80,6 +85,10 @@ public class LibraryRepository {
     public void saveBookImage(long bookId, byte[] imageData, String contentType) {
         jdbc.update("UPDATE books SET image_data = ?, image_content_type = ? WHERE id = ?",
                 imageData, contentType, bookId);
+    }
+
+    public void deleteBookImage(long bookId) {
+        jdbc.update("UPDATE books SET image_data = NULL, image_content_type = NULL WHERE id = ?", bookId);
     }
 
     public Optional<BookImage> findBookImage(long bookId) {

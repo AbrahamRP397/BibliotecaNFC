@@ -90,11 +90,27 @@ public class LibraryService {
     }
 
     @Transactional
+    public void deleteBookImage(long id) {
+        requireBookForUpdate(id);
+        repository.deleteBookImage(id);
+    }
+
+    @Transactional
     public BookDto addBook(BookInput input) {
         if (input == null || blank(input.title()) || blank(input.author()) || blank(input.category())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Título, autor y categoría son obligatorios.");
         }
         return repository.insertBook(input);
+    }
+
+    @Transactional
+    public BookDto updateBook(long id, BookInput input) {
+        if (input == null || blank(input.title()) || blank(input.author()) || blank(input.category())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Título, autor y categoría son obligatorios.");
+        }
+        requireBookForUpdate(id);
+        repository.updateBook(id, input);
+        return getBook(id);
     }
 
     @Transactional

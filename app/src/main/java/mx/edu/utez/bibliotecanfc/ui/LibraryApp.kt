@@ -218,6 +218,7 @@ fun LibraryApp(viewModel: LibraryViewModel, darkTheme: Boolean, onDarkThemeChang
                             books = books,
                             isAdmin = role == UserRole.ADMIN,
                             onAddBook = viewModel::addBook,
+                            onUpdateBook = viewModel::updateBook,
                             onBindTag = viewModel::startTagBinding,
                             onDeleteBook = viewModel::deleteBook
                         )

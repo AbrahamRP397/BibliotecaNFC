@@ -18,7 +18,7 @@ Aplicación Android nativa en Kotlin para consultar el catálogo de la bibliotec
 
 **Alumno:** consulta y busca libros, revisa sus préstamos y utiliza el lector NFC del teléfono para solicitar o devolver un libro. En Inicio puede pedir una **Lectura Sorpresa** con un botón o agitando el teléfono. La sugerencia elige un libro disponible y prioriza una categoría que aún no haya explorado según su historial; si no hay una categoría nueva, busca un título que no haya pedido antes.
 
-**Administrador:** administra el catálogo, registra libros y vincula etiquetas NFC; administra cuentas de alumnos y consulta historiales. No puede solicitar ni devolver libros desde la aplicación. El sistema impide desactivar a un alumno mientras tenga préstamos pendientes, tanto al usar la opción de desactivación como al editar su estado; la API devuelve un conflicto con una explicación para registrar primero la devolución.
+**Administrador:** administra el catálogo; puede registrar libros y, al editarlos, cambiar título, autor, categoría y portada, además de vincular etiquetas NFC; administra cuentas de alumnos y consulta historiales. No puede solicitar ni devolver libros desde la aplicación. El sistema impide desactivar a un alumno mientras tenga préstamos pendientes, tanto al usar la opción de desactivación como al editar su estado; la API devuelve un conflicto con una explicación para registrar primero la devolución.
 
 Cada préstamo dura 14 días. Desde el momento en que vence un préstamo activo, la API bloquea nuevas solicitudes del mismo alumno y explica qué libro debe devolver. La sanción no desactiva la cuenta ni impide registrar la devolución; al devolver el libro, se pueden solicitar libros nuevamente. No se aplican multas monetarias.
 
@@ -26,7 +26,7 @@ El NFC se usa únicamente con etiquetas de libros; el inicio de sesión requiere
 
 ## Portadas de libros
 
-Al agregar un libro, administración puede seleccionar una imagen desde documentos/archivos o tomar una foto. Android la reduce y comprime antes de enviarla; el backend acepta JPEG o PNG de hasta 2 MiB y guarda los bytes y el tipo de contenido en MySQL. Los listados del catálogo no incluyen esos bytes: cada dispositivo autorizado consulta la portada por el API, por lo que la imagen persiste y se comparte entre dispositivos. Si un libro no tiene imagen, se muestra una portada decorativa.
+Al agregar un libro, administración puede seleccionar una imagen desde documentos/archivos o tomar una foto; una X en la vista previa descarta la imagen antes de guardar. En el formulario de edición puede cambiar los datos bibliográficos, reemplazar la portada o tocar la X de la imagen actual para quitarla; el cambio se aplica al guardar. Android reduce y comprime las imágenes antes de enviarlas; el backend acepta JPEG o PNG de hasta 2 MiB y guarda los bytes y el tipo de contenido en MySQL. Los listados del catálogo no incluyen esos bytes: cada dispositivo autorizado consulta la portada por el API, por lo que la imagen persiste y se comparte entre dispositivos. Si un libro no tiene imagen, se muestra una portada decorativa.
 
 La cámara usa `TakePicture` y `FileProvider` con una ruta de caché restringida, siguiendo el patrón del ejemplo docente `CamaraApp`; para archivos se usa el selector nativo de Android `OpenDocument`.
 

@@ -73,6 +73,7 @@ fun CatalogScreen(
     books: List<BookEntity>,
     isAdmin: Boolean,
     onAddBook: (String, String, String, ByteArray?) -> Unit,
+    onUpdateBook: (Long, String, String, String, ByteArray?, Boolean) -> Unit,
     onBindTag: (Long) -> Unit,
     onDeleteBook: (Long) -> Unit
 ) {
@@ -81,6 +82,7 @@ fun CatalogScreen(
     var availabilityFilter by rememberSaveable { mutableStateOf("Todas") }
     var showAddDialog by remember { mutableStateOf(false) }
     var selectedBook by remember { mutableStateOf<BookEntity?>(null) }
+    var editingBook by remember { mutableStateOf<BookEntity?>(null) }
     var deletingBook by remember { mutableStateOf<BookEntity?>(null) }
     val categories = listOf("Todas") + books.map { it.category }.distinct().sorted()
     val filtered = books.filter { book ->
@@ -161,7 +163,24 @@ fun CatalogScreen(
             showAddDialog = false
         }
     }
-    selectedBook?.let { book -> BookDetailsDialog(book, isAdmin) { selectedBook = null } }
+    selectedBook?.let { book ->
+        BookDetailsDialog(
+            book = book,
+            isAdmin = isAdmin,
+            onEditBook = { selectedBook = null; editingBook = book },
+            onDismiss = { selectedBook = null }
+        )
+    }
+    editingBook?.let { book ->
+        BookImageEditorDialog(
+            book = book,
+            onDismiss = { editingBook = null },
+            onSave = { title, author, category, bytes, removeCover ->
+                onUpdateBook(book.id, title, author, category, bytes, removeCover)
+                editingBook = null
+            }
+        )
+    }
     deletingBook?.let { book ->
         AlertDialog(
             onDismissRequest = { deletingBook = null },
@@ -205,7 +224,7 @@ private fun CatalogBookCard(book: BookEntity, isAdmin: Boolean, onBindTag: () ->
 }
 
 @Composable
-private fun BookDetailsDialog(book: BookEntity, isAdmin: Boolean, onDismiss: () -> Unit) {
+private fun BookDetailsDialog(book: BookEntity, isAdmin: Boolean, onEditBook: () -> Unit, onDismiss: () -> Unit) {
     val dateFormat = SimpleDateFormat("dd MMM yyyy", Locale.getDefault())
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -221,6 +240,13 @@ private fun BookDetailsDialog(book: BookEntity, isAdmin: Boolean, onDismiss: () 
                     Text("Fecha límite: ${book.dueAtMillis?.let { dateFormat.format(Date(it)) } ?: "—"}")
                 }
                 if (isAdmin) Text(if (book.tagPayload == null) "Etiqueta NFC: pendiente" else "Etiqueta NFC: vinculada")
+                if (isAdmin) {
+                    OutlinedButton(onClick = onEditBook, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
+                        Icon(Icons.Default.AddPhotoAlternate, contentDescription = null)
+                        Spacer(Modifier.width(8.dp))
+                        Text("Editar libro")
+                    }
+                }
             }
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text("Cerrar") } }
@@ -304,12 +330,17 @@ private fun AddBookDialog(onDismiss: () -> Unit, onSave: (String, String, String
                 OutlinedTextField(category, { category = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Categoría") }, singleLine = true)
                 Text("Portada (opcional)", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 selectedCover?.let { cover ->
-                    Image(
-                        bitmap = cover.preview,
-                        contentDescription = "Vista previa de portada",
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.size(width = 84.dp, height = 112.dp).clip(RoundedCornerShape(10.dp))
-                    )
+                    RemovableCoverPreview(
+                        modifier = Modifier.size(width = 84.dp, height = 112.dp),
+                        onRemove = { selectedCover = null; coverError = null }
+                    ) {
+                        Image(
+                            bitmap = cover.preview,
+                            contentDescription = "Vista previa de portada",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp))
+                        )
+                    }
                 }
                 OutlinedButton(
                     onClick = {

@@ -331,6 +331,67 @@ class LibraryViewModel(
         _message.value = "Acerca una etiqueta vacía al teléfono para asignarla a este libro."
     }
 
+    fun updateBook(
+        bookId: Long,
+        title: String,
+        author: String,
+        category: String,
+        coverBytes: ByteArray?,
+        removeCover: Boolean
+    ) {
+        if (_role.value != UserRole.ADMIN) return
+        if (title.isBlank() || author.isBlank() || category.isBlank()) {
+            _message.value = "Completa título, autor y categoría."
+            return
+        }
+        if (coverBytes != null && coverBytes.isEmpty()) {
+            _message.value = "La imagen seleccionada no es válida. Elige otra o quítala con la X."
+            return
+        }
+        viewModelScope.launch {
+            val updated = try {
+                requireBody(api.updateBook(bookId, BookInputDto(title.trim(), author.trim(), category.trim())))
+            } catch (error: IOException) {
+                showConnectionError("No se pudieron guardar los datos del libro. Revisa tu conexión e inténtalo de nuevo.")
+                return@launch
+            } catch (error: Exception) {
+                _message.value = readableError(error, "No se pudieron guardar los datos del libro.")
+                return@launch
+            }
+            bookDao.upsert(updated.toEntity())
+
+            if (coverBytes != null || removeCover) {
+                try {
+                    if (coverBytes != null) {
+                        val imagePart = MultipartBody.Part.createFormData(
+                            "file",
+                            "portada.jpg",
+                            RequestBody.create(MediaType.parse("image/jpeg"), coverBytes)
+                        )
+                        requireSuccess(api.uploadBookImage(bookId, imagePart))
+                    } else {
+                        requireSuccess(api.deleteBookImage(bookId))
+                    }
+                    BookCoverCache.invalidate(bookId)
+                } catch (error: IOException) {
+                    _connectionStatus.value = "Sin conexión"
+                    _message.value = "Los datos del libro se guardaron, pero no se pudo actualizar la portada. Revisa tu conexión e inténtalo otra vez."
+                    return@launch
+                } catch (error: Exception) {
+                    _message.value = readableError(error, "Los datos del libro se guardaron, pero no se pudo actualizar la portada.")
+                    return@launch
+                }
+            }
+
+            _connectionStatus.value = "Conectado"
+            _message.value = when {
+                coverBytes != null -> "Se actualizaron los datos y la portada del libro."
+                removeCover -> "Se actualizaron los datos y se quitó la portada del libro."
+                else -> "Los datos del libro se actualizaron."
+            }
+        }
+    }
+
     fun deleteBook(bookId: Long) {
         if (_role.value != UserRole.ADMIN) return
         viewModelScope.launch {

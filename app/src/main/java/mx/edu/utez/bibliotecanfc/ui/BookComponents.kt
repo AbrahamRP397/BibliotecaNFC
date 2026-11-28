@@ -53,8 +53,10 @@ internal object BookCoverCache {
 
     @Synchronized
     fun put(bookId: Long, image: ImageBitmap?) {
+        val wasCached = covers.containsKey(bookId)
         covers[bookId] = image
         while (covers.size > MAX_ENTRIES) covers.remove(covers.keys.first())
+        if (!wasCached) _revision.value += 1
     }
 
     @Synchronized

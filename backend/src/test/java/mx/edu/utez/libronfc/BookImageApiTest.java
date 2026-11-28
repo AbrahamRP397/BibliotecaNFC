@@ -19,7 +19,9 @@ import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -64,6 +66,38 @@ class BookImageApiTest {
     void absentImageReturnsNotFound() throws Exception {
         mockMvc.perform(get("/api/books/4/image").header(HttpHeaders.AUTHORIZATION, adminAuthorization()))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void adminCanRemoveAnImageAndStudentsCannot() throws Exception {
+        mockMvc.perform(upload(1, new MockMultipartFile("file", "cover.png", "image/png", makeImage("png")), adminAuthorization()))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(delete("/api/books/1/image").header(HttpHeaders.AUTHORIZATION, studentAuthorization()))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(delete("/api/books/1/image").header(HttpHeaders.AUTHORIZATION, adminAuthorization()))
+                .andExpect(status().isNoContent());
+        mockMvc.perform(get("/api/books/1/image").header(HttpHeaders.AUTHORIZATION, adminAuthorization()))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void adminCanUpdateBookDetailsAndStudentsCannot() throws Exception {
+        String update = "{\"title\":\"Kotlin avanzado\",\"author\":\"Autora de prueba\",\"category\":\"Programación\"}";
+        mockMvc.perform(put("/api/books/1")
+                        .header(HttpHeaders.AUTHORIZATION, adminAuthorization())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(update))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.title").value("Kotlin avanzado"))
+                .andExpect(jsonPath("$.author").value("Autora de prueba"))
+                .andExpect(jsonPath("$.category").value("Programación"));
+
+        mockMvc.perform(put("/api/books/1")
+                        .header(HttpHeaders.AUTHORIZATION, studentAuthorization())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(update))
+                .andExpect(status().isForbidden());
     }
 
     @Test

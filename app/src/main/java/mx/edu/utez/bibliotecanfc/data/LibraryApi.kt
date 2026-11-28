@@ -90,6 +90,9 @@ interface LibraryApiService {
     @POST("api/books")
     suspend fun addBook(@Body request: BookInputDto): Response<BookDto>
 
+    @PUT("api/books/{id}")
+    suspend fun updateBook(@Path("id") id: Long, @Body request: BookInputDto): Response<BookDto>
+
     @GET("api/books/{id}/image")
     @Streaming
     suspend fun getBookImage(@Path("id") id: Long): Response<ResponseBody>
@@ -97,6 +100,9 @@ interface LibraryApiService {
     @Multipart
     @PUT("api/books/{id}/image")
     suspend fun uploadBookImage(@Path("id") id: Long, @Part file: MultipartBody.Part): Response<BookDto>
+
+    @DELETE("api/books/{id}/image")
+    suspend fun deleteBookImage(@Path("id") id: Long): Response<Unit>
 
     @PUT("api/books/{id}/tag")
     suspend fun bindTag(@Path("id") id: Long, @Body request: TagInputDto): Response<BookDto>

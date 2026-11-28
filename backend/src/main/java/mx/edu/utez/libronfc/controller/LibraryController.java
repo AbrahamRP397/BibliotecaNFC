@@ -76,10 +76,21 @@ public class LibraryController {
         return ResponseEntity.ok().contentType(MediaType.parseMediaType(image.contentType())).body(image.data());
     }
 
+    @DeleteMapping("/books/{id}/image")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteBookImage(@PathVariable long id) {
+        store.deleteBookImage(id);
+    }
+
     @PostMapping("/books")
     @ResponseStatus(HttpStatus.CREATED)
     public BookDto addBook(@RequestBody BookInput input) {
         return store.addBook(input);
+    }
+
+    @PutMapping("/books/{id}")
+    public BookDto updateBook(@PathVariable long id, @RequestBody BookInput input) {
+        return store.updateBook(id, input);
     }
 
     @PutMapping("/books/{id}/tag")
