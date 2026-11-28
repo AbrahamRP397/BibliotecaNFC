@@ -13,17 +13,20 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Contactless
-import androidx.compose.material3.Button
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -39,9 +42,11 @@ import java.util.Locale
 fun LoansScreen(
     loans: List<LoanSummary>,
     isAdmin: Boolean,
-    onReturnWithNfc: () -> Unit
+    filterStudent: String?,
+    onShowAll: () -> Unit
 ) {
     var filter by rememberSaveable { mutableStateOf("Activos") }
+    var selectedLoan by remember { mutableStateOf<LoanSummary?>(null) }
     val now = System.currentTimeMillis()
     val filtered = loans.filter { loan ->
         when (filter) {
@@ -52,22 +57,22 @@ fun LoansScreen(
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        Column(modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp)) {
-            Text(if (isAdmin) "Gestión de préstamos" else "Mi historial", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Column(modifier = Modifier.padding(horizontal = 18.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(if (isAdmin) "Historial de préstamos" else "Mis préstamos", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
             Text(
-                if (isAdmin) "Consulta los préstamos y registra las devoluciones con NFC." else "Consulta el estado y las fechas de tus libros.",
+                when {
+                    filterStudent != null -> "Movimientos de la matrícula $filterStudent"
+                    isAdmin -> "Consulta el estado y los detalles de cada préstamo."
+                    else -> "Revisa tus libros y sus fechas de devolución."
+                },
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 12.dp)) {
+            if (isAdmin && filterStudent != null) {
+                OutlinedButton(onClick = onShowAll, shape = RoundedCornerShape(14.dp)) { Text("Ver historial completo") }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("Activos", "Devueltos", "Todos").forEach { option ->
                     FilterChip(selected = filter == option, onClick = { filter = option }, label = { Text(option) })
-                }
-            }
-            if (isAdmin && loans.any { it.isActive }) {
-                Button(onClick = onReturnWithNfc, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
-                    androidx.compose.material3.Icon(Icons.Default.Contactless, contentDescription = null)
-                    Spacer(Modifier.width(8.dp))
-                    Text("Registrar devolución con NFC")
                 }
             }
         }
@@ -79,57 +84,79 @@ fun LoansScreen(
         ) {
             if (filtered.isEmpty()) {
                 item {
-                    Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-                        Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(if (filter == "Devueltos") "No hay devoluciones en el historial." else "No hay préstamos para mostrar.", fontWeight = FontWeight.SemiBold)
-                            Text("Los movimientos registrados en el servidor aparecerán aquí.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                        Column(Modifier.fillMaxWidth().padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                            androidx.compose.material3.Icon(Icons.Default.History, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                            Text(if (filter == "Devueltos") "No hay devoluciones en este historial." else "No hay préstamos para mostrar.", fontWeight = FontWeight.SemiBold)
+                            Text("Cuando haya movimientos, aparecerán aquí.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
             }
             items(filtered, key = { it.id }) { loan ->
-                LoanHistoryCard(loan = loan, isAdmin = isAdmin, now = now)
+                LoanHistoryCard(loan = loan, isAdmin = isAdmin, now = now) { selectedLoan = loan }
             }
         }
+    }
+
+    selectedLoan?.let { loan ->
+        LoanDetailDialog(loan = loan, isAdmin = isAdmin, onDismiss = { selectedLoan = null })
     }
 }
 
 @Composable
-private fun LoanHistoryCard(loan: LoanSummary, isAdmin: Boolean, now: Long) {
+private fun LoanHistoryCard(loan: LoanSummary, isAdmin: Boolean, now: Long, onOpen: () -> Unit) {
     val overdue = loan.isActive && loan.dueAtMillis < now
     val status = when {
         !loan.isActive -> "Devuelto"
         overdue -> "Vencido"
         else -> "Activo"
     }
-    val statusColor = when {
-        !loan.isActive -> MaterialTheme.colorScheme.secondaryContainer
-        overdue -> MaterialTheme.colorScheme.errorContainer
-        else -> MaterialTheme.colorScheme.tertiaryContainer
-    }
-    val dateFormat = SimpleDateFormat("dd MMM yyyy", Locale.getDefault())
-
-    Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-        Column(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(verticalAlignment = Alignment.Top) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(loan.bookTitle, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    Text(loan.author, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                Surface(color = statusColor, shape = RoundedCornerShape(10.dp)) {
-                    Text(status, modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp), style = MaterialTheme.typography.labelMedium)
-                }
+    Card(onClick = onOpen, shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+        Row(Modifier.fillMaxWidth().padding(13.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            BookCover(loan.bookTitle, loan.bookId.toInt(), Modifier.width(58.dp).height(74.dp), bookId = loan.bookId)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(loan.bookTitle, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(loan.author, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (isAdmin) Text("Matrícula · ${loan.borrowerId}", style = MaterialTheme.typography.labelSmall)
+                Text(if (loan.isActive) "Entrega · ${date(loan.dueAtMillis)}" else "Devuelto · ${date(loan.returnedAtMillis ?: loan.dueAtMillis)}", style = MaterialTheme.typography.labelSmall)
             }
-            if (isAdmin) Text("Matrícula: ${loan.borrowerId}", style = MaterialTheme.typography.bodySmall)
-            Text(
-                loan.borrowedAtMillis?.let { "Préstamo: ${dateFormat.format(Date(it))}" } ?: "Fecha de préstamo no disponible en Room",
-                style = MaterialTheme.typography.bodySmall
-            )
-            Text(
-                if (loan.returnedAtMillis == null) "Fecha límite: ${dateFormat.format(Date(loan.dueAtMillis))}"
-                else "Devuelto: ${dateFormat.format(Date(loan.returnedAtMillis))}",
-                style = MaterialTheme.typography.bodySmall
-            )
+            StatusChip(status, overdue)
         }
     }
 }
+
+@Composable
+private fun StatusChip(status: String, overdue: Boolean) {
+    Surface(color = when (status) {
+        "Vencido" -> MaterialTheme.colorScheme.errorContainer
+        "Devuelto" -> MaterialTheme.colorScheme.surfaceVariant
+        else -> MaterialTheme.colorScheme.tertiaryContainer
+    }, shape = RoundedCornerShape(10.dp)) {
+        Text(status, modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp), style = MaterialTheme.typography.labelMedium)
+    }
+}
+
+@Composable
+private fun LoanDetailDialog(loan: LoanSummary, isAdmin: Boolean, onDismiss: () -> Unit) {
+    val overdue = loan.isActive && loan.dueAtMillis < System.currentTimeMillis()
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Detalle del préstamo") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(loan.bookTitle, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text("Autor: ${loan.author}")
+                if (isAdmin) Text("Matrícula del alumno: ${loan.borrowerId}")
+                Text("Estado: ${if (!loan.isActive) "Devuelto" else if (overdue) "Vencido" else "Activo"}")
+                loan.borrowedAtMillis?.let { Text("Fecha de préstamo: ${date(it)}") }
+                    ?: Text("Fecha de préstamo: no disponible")
+                Text("Fecha límite: ${date(loan.dueAtMillis)}")
+                loan.returnedAtMillis?.let { Text("Fecha de devolución: ${date(it)}") }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Cerrar") } }
+    )
+}
+
+private fun date(millis: Long): String = SimpleDateFormat("dd MMM yyyy", Locale.getDefault()).format(Date(millis))

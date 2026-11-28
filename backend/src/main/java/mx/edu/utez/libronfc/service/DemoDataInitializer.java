@@ -6,9 +6,9 @@ import org.springframework.stereotype.Component;
 
 @Component
 public class DemoDataInitializer implements ApplicationRunner {
-    private final LibraryStore store;
+    private final LibraryService store;
 
-    public DemoDataInitializer(LibraryStore store) {
+    public DemoDataInitializer(LibraryService store) {
         this.store = store;
     }
 

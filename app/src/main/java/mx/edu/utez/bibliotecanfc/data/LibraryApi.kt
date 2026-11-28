@@ -2,17 +2,22 @@ package mx.edu.utez.bibliotecanfc.data
 
 import mx.edu.utez.bibliotecanfc.BuildConfig
 import okhttp3.Credentials
+import okhttp3.MultipartBody
 import okhttp3.OkHttpClient
+import okhttp3.ResponseBody
 import retrofit2.Response
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import retrofit2.http.Body
 import retrofit2.http.DELETE
 import retrofit2.http.GET
+import retrofit2.http.Multipart
+import retrofit2.http.Part
 import retrofit2.http.POST
 import retrofit2.http.PUT
 import retrofit2.http.Path
 import retrofit2.http.Query
+import retrofit2.http.Streaming
 import java.util.concurrent.TimeUnit
 
 data class LoginRequestDto(val identifier: String, val role: String)
@@ -45,6 +50,16 @@ data class LoanDto(
 }
 data class BorrowRequestDto(val bookId: Long, val borrowerId: String)
 data class ReturnRequestDto(val bookId: Long)
+data class StudentDto(
+    val id: Long,
+    val matricula: String,
+    val fullName: String,
+    val active: Boolean,
+    val activeLoanCount: Int,
+    val createdAtMillis: Long
+)
+data class StudentInputDto(val matricula: String, val fullName: String, val password: String)
+data class StudentUpdateDto(val fullName: String, val active: Boolean, val newPassword: String? = null)
 
 object ApiAuthState {
     @Volatile private var authorizationHeader: String? = null
@@ -75,6 +90,14 @@ interface LibraryApiService {
     @POST("api/books")
     suspend fun addBook(@Body request: BookInputDto): Response<BookDto>
 
+    @GET("api/books/{id}/image")
+    @Streaming
+    suspend fun getBookImage(@Path("id") id: Long): Response<ResponseBody>
+
+    @Multipart
+    @PUT("api/books/{id}/image")
+    suspend fun uploadBookImage(@Path("id") id: Long, @Part file: MultipartBody.Part): Response<BookDto>
+
     @PUT("api/books/{id}/tag")
     suspend fun bindTag(@Path("id") id: Long, @Body request: TagInputDto): Response<BookDto>
 
@@ -83,6 +106,18 @@ interface LibraryApiService {
 
     @GET("api/loans")
     suspend fun listLoans(@Query("borrowerId") borrowerId: String? = null): Response<List<LoanDto>>
+
+    @GET("api/students")
+    suspend fun listStudents(@Query("query") query: String? = null): Response<List<StudentDto>>
+
+    @POST("api/students")
+    suspend fun addStudent(@Body request: StudentInputDto): Response<StudentDto>
+
+    @PUT("api/students/{matricula}")
+    suspend fun updateStudent(@Path("matricula") matricula: String, @Body request: StudentUpdateDto): Response<StudentDto>
+
+    @DELETE("api/students/{matricula}")
+    suspend fun deactivateStudent(@Path("matricula") matricula: String): Response<Unit>
 
     @POST("api/loans")
     suspend fun borrow(@Body request: BorrowRequestDto): Response<LoanDto>

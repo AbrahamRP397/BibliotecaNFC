@@ -8,8 +8,12 @@ import androidx.compose.material.icons.filled.Contactless
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.LibraryBooks
+import androidx.compose.material.icons.filled.PeopleAlt
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -28,11 +32,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import mx.edu.utez.bibliotecanfc.LibraryTab
-import mx.edu.utez.bibliotecanfc.LibraryViewModel
-import mx.edu.utez.bibliotecanfc.TransactionMode
-import mx.edu.utez.bibliotecanfc.UserRole
-import mx.edu.utez.bibliotecanfc.ui.ShakeDetector
+import mx.edu.utez.bibliotecanfc.presentation.LibraryTab
+import mx.edu.utez.bibliotecanfc.presentation.LibraryViewModel
+import mx.edu.utez.bibliotecanfc.presentation.UserRole
 
 private val LibraryColors = lightColorScheme(
     primary = Color(0xFF123B5D),
@@ -42,6 +44,7 @@ private val LibraryColors = lightColorScheme(
     tertiary = Color(0xFF168D83),
     background = Color(0xFFF3F6F9),
     surface = Color.White,
+    surfaceVariant = Color(0xFFE8EEF3),
     secondaryContainer = Color(0xFFDCEAF3),
     tertiaryContainer = Color(0xFFD8F0E7),
     error = Color(0xFFB3261E),
@@ -54,15 +57,17 @@ fun LibraryApp(viewModel: LibraryViewModel) {
     MaterialTheme(colorScheme = LibraryColors) {
         val books by viewModel.books.collectAsState()
         val loans by viewModel.loans.collectAsState()
+        val students by viewModel.students.collectAsState()
         val userId by viewModel.userId.collectAsState()
-        val nfcIdentifier by viewModel.nfcIdentifier.collectAsState()
         val role by viewModel.role.collectAsState()
         val tab by viewModel.tab.collectAsState()
         val transactionMode by viewModel.transactionMode.collectAsState()
         val nfcAction by viewModel.nfcAction.collectAsState()
         val scannedBook by viewModel.scannedBook.collectAsState()
+        val discoveredBook by viewModel.discoveredBook.collectAsState()
         val message by viewModel.message.collectAsState()
         val connectionStatus by viewModel.connectionStatus.collectAsState()
+        val loanFilterStudent by viewModel.loanFilterStudent.collectAsState()
         val snackbarHostState = remember { SnackbarHostState() }
 
         LaunchedEffect(message, userId) {
@@ -76,14 +81,20 @@ fun LibraryApp(viewModel: LibraryViewModel) {
             LoginScreen(
                 selectedRole = role,
                 message = message,
-                nfcIdentifier = nfcIdentifier,
                 onRoleSelected = viewModel::selectRole,
-                onLogin = viewModel::login,
-                onNfcLogin = viewModel::loginWithNfc
+                onLogin = viewModel::login
             )
         } else {
-            ShakeDetector(onShake = viewModel::refreshLocalCatalog)
+            ShakeDetector(onShake = {
+                if (role == UserRole.STUDENT) viewModel.discoverBook() else viewModel.refreshLocalCatalog()
+            })
+            val tabs = if (role == UserRole.ADMIN) {
+                listOf(LibraryTab.HOME, LibraryTab.CATALOG, LibraryTab.STUDENTS, LibraryTab.LOANS, LibraryTab.PROFILE)
+            } else {
+                listOf(LibraryTab.HOME, LibraryTab.CATALOG, LibraryTab.SCAN, LibraryTab.LOANS, LibraryTab.PROFILE)
+            }
             Scaffold(
+                containerColor = MaterialTheme.colorScheme.background,
                 snackbarHost = { SnackbarHost(snackbarHostState) },
                 topBar = {
                     TopAppBar(
@@ -91,30 +102,35 @@ fun LibraryApp(viewModel: LibraryViewModel) {
                             androidx.compose.foundation.layout.Column {
                                 Text("LibroNFC", fontWeight = FontWeight.Bold)
                                 Text(
-                                    if (role == UserRole.ADMIN) "Administrador • $connectionStatus" else "Alumno • ${userId.orEmpty()} • $connectionStatus",
+                                    if (role == UserRole.ADMIN) "Administración · $connectionStatus" else "Alumno · $userId · $connectionStatus",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
+                            }
+                        },
+                        actions = {
+                            IconButton(onClick = viewModel::refreshLocalCatalog) {
+                                Icon(Icons.Default.Refresh, contentDescription = "Actualizar información")
                             }
                         }
                     )
                 },
                 bottomBar = {
                     NavigationBar {
-                        val items = listOf(LibraryTab.HOME, LibraryTab.CATALOG, LibraryTab.SCAN, LibraryTab.LOANS, LibraryTab.PROFILE)
-                        items.forEach { item ->
+                        tabs.forEach { item ->
                             val selected = tab == item
                             val (label, icon) = when (item) {
                                 LibraryTab.HOME -> "Inicio" to Icons.Default.Home
                                 LibraryTab.CATALOG -> "Catálogo" to Icons.Default.LibraryBooks
                                 LibraryTab.SCAN -> "Escanear" to Icons.Default.Contactless
-                                LibraryTab.LOANS -> (if (role == UserRole.ADMIN) "Gestión" else "Historial") to Icons.Default.History
+                                LibraryTab.STUDENTS -> "Alumnos" to Icons.Default.PeopleAlt
+                                LibraryTab.LOANS -> (if (role == UserRole.ADMIN) "Historial" else "Mis préstamos") to Icons.Default.History
                                 LibraryTab.PROFILE -> "Perfil" to Icons.Default.Person
                             }
                             NavigationBarItem(
                                 selected = selected,
                                 onClick = { viewModel.selectTab(item) },
-                                icon = { androidx.compose.material3.Icon(icon, contentDescription = label) },
+                                icon = { Icon(icon, contentDescription = label) },
                                 label = { Text(label) }
                             )
                         }
@@ -124,13 +140,14 @@ fun LibraryApp(viewModel: LibraryViewModel) {
                 Box(modifier = Modifier.fillMaxSize().padding(padding)) {
                     when (tab) {
                         LibraryTab.HOME -> HomeScreen(
-                            userId = userId.orEmpty(),
-                            role = role,
-                            books = books,
-                            loans = loans,
+                            userId = userId.orEmpty(), role = role, books = books, loans = loans, students = students,
+                            discoveredBook = discoveredBook,
                             onOpenCatalog = { viewModel.selectTab(LibraryTab.CATALOG) },
-                            onOpenScan = { viewModel.selectTab(LibraryTab.SCAN) },
-                            onOpenLoans = { viewModel.selectTab(LibraryTab.LOANS) }
+                            onOpenScan = viewModel::startBorrowScan,
+                            onOpenLoans = { viewModel.showAllLoans(); viewModel.selectTab(LibraryTab.LOANS) },
+                            onOpenStudents = { viewModel.selectTab(LibraryTab.STUDENTS) },
+                            onDiscoverBook = viewModel::discoverBook,
+                            onRefresh = viewModel::refreshLocalCatalog
                         )
                         LibraryTab.CATALOG -> CatalogScreen(
                             books = books,
@@ -139,28 +156,35 @@ fun LibraryApp(viewModel: LibraryViewModel) {
                             onBindTag = viewModel::startTagBinding,
                             onDeleteBook = viewModel::deleteBook
                         )
-                        LibraryTab.SCAN -> ScanScreen(
-                            mode = transactionMode,
-                            nfcAction = nfcAction,
-                            scannedBook = scannedBook,
-                            message = message,
-                            onModeSelected = viewModel::setTransactionMode,
-                            onStartScan = viewModel::startBookScan,
-                            onConfirm = viewModel::confirmTransaction,
-                            onCancel = { viewModel.cancelScan() }
-                        )
+                        LibraryTab.SCAN -> if (role == UserRole.STUDENT) {
+                            ScanScreen(
+                                mode = transactionMode,
+                                nfcAction = nfcAction,
+                                scannedBook = scannedBook,
+                                message = message,
+                                onModeSelected = viewModel::setTransactionMode,
+                                onStartScan = viewModel::startBookScan,
+                                onConfirm = viewModel::confirmTransaction,
+                                onCancel = viewModel::cancelScan
+                            )
+                        }
+                        LibraryTab.STUDENTS -> if (role == UserRole.ADMIN) {
+                            StudentsScreen(
+                                students = students,
+                                onAddStudent = viewModel::addStudent,
+                                onUpdateStudent = viewModel::updateStudent,
+                                onDeactivateStudent = viewModel::deactivateStudent,
+                                onOpenHistory = viewModel::showStudentHistory
+                            )
+                        }
                         LibraryTab.LOANS -> LoansScreen(
                             loans = loans,
                             isAdmin = role == UserRole.ADMIN,
-                            onReturnWithNfc = {
-                                viewModel.setTransactionMode(TransactionMode.RETURN)
-                                viewModel.selectTab(LibraryTab.SCAN)
-                            }
+                            filterStudent = loanFilterStudent,
+                            onShowAll = viewModel::showAllLoans
                         )
                         LibraryTab.PROFILE -> ProfileScreen(
-                            userId = userId.orEmpty(),
-                            role = role,
-                            connectionStatus = connectionStatus,
+                            userId = userId.orEmpty(), role = role, connectionStatus = connectionStatus,
                             onLogout = viewModel::logout
                         )
                     }
@@ -174,16 +198,17 @@ fun LibraryApp(viewModel: LibraryViewModel) {
 private fun ProfileScreen(userId: String, role: UserRole, connectionStatus: String, onLogout: () -> Unit) {
     androidx.compose.foundation.layout.Column(
         modifier = Modifier.padding(20.dp),
-        verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)
+        verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(14.dp)
     ) {
         Text("Mi perfil", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        Text(if (role == UserRole.ADMIN) "Administrador" else "Alumno")
-        Text(if (role == UserRole.STUDENT) "Matrícula: $userId" else "Usuario: $userId")
-        Text("Conexión: $connectionStatus", color = MaterialTheme.colorScheme.primary)
-        Text(
-            "La sesión se valida con el servidor. Si la conexión se pierde después de iniciar sesión, Room conserva datos locales; las operaciones protegidas requieren conexión.",
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        androidx.compose.material3.Button(onClick = onLogout) { Text("Cerrar sesión") }
+        androidx.compose.material3.Card {
+            androidx.compose.foundation.layout.Column(Modifier.padding(18.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+                Text(if (role == UserRole.ADMIN) "Administrador" else "Alumno", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(if (role == UserRole.STUDENT) "Matrícula: $userId" else "Usuario: $userId")
+                Text("Estado de conexión: $connectionStatus", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        Text("Tu contraseña no se conserva después de cerrar sesión.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        androidx.compose.material3.Button(onClick = onLogout, modifier = Modifier.fillMaxWidth()) { Text("Cerrar sesión") }
     }
 }

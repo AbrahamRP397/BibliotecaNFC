@@ -10,8 +10,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Contactless
-import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Nfc
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -26,8 +27,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import mx.edu.utez.bibliotecanfc.NfcAction
-import mx.edu.utez.bibliotecanfc.TransactionMode
+import mx.edu.utez.bibliotecanfc.presentation.NfcAction
+import mx.edu.utez.bibliotecanfc.presentation.TransactionMode
 import mx.edu.utez.bibliotecanfc.data.BookEntity
 
 @Composable
@@ -41,60 +42,67 @@ fun ScanScreen(
     onConfirm: () -> Unit,
     onCancel: () -> Unit
 ) {
-    Column(modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Text("Escanear libro", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        Text("Acerca el teléfono a la etiqueta NFC y confirma la operación antes de guardar.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-
+    Column(modifier = Modifier.padding(horizontal = 18.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Text("Préstamo y devolución", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            Text("Usa la etiqueta del libro para registrar un movimiento.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(selected = mode == TransactionMode.BORROW, onClick = { onModeSelected(TransactionMode.BORROW) }, label = { Text("Solicitar") })
-            FilterChip(selected = mode == TransactionMode.RETURN, onClick = { onModeSelected(TransactionMode.RETURN) }, label = { Text("Devolver") })
+            FilterChip(selected = mode == TransactionMode.BORROW, onClick = { onModeSelected(TransactionMode.BORROW) }, label = { Text("Solicitar libro") })
+            FilterChip(selected = mode == TransactionMode.RETURN, onClick = { onModeSelected(TransactionMode.RETURN) }, label = { Text("Devolver libro") })
         }
 
-        Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
+        Card(shape = RoundedCornerShape(26.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primary)) {
             Column(
-                modifier = Modifier.fillMaxWidth().padding(20.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                verticalArrangement = Arrangement.spacedBy(13.dp)
             ) {
-                Icon(Icons.Default.Contactless, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.height(70.dp))
-                Text(if (mode == TransactionMode.BORROW) "Solicitar préstamo" else "Registrar devolución", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                Text("Acerca el celular al Tag NFC del libro", style = MaterialTheme.typography.bodyLarge)
-                Button(onClick = onStartScan, enabled = nfcAction == NfcAction.Idle, modifier = Modifier.fillMaxWidth()) {
-                    Icon(Icons.Default.Contactless, contentDescription = null)
-                    Spacer(Modifier.width(8.dp))
-                    Text(if (nfcAction == NfcAction.ReadBook) "Buscando etiqueta…" else "Iniciar escaneo NFC")
+                Surface(color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.12f), shape = RoundedCornerShape(24.dp)) {
+                    Icon(Icons.Default.Contactless, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.padding(20.dp).height(46.dp))
                 }
-                OutlinedButton(onClick = onCancel, modifier = Modifier.fillMaxWidth()) { Text("Cancelar") }
+                Text(if (nfcAction == NfcAction.ReadBook) "Acerca el teléfono al libro" else "Listo para escanear", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.Bold)
+                Text(
+                    if (nfcAction == NfcAction.ReadBook) "Mantén el teléfono cerca de la etiqueta por un momento." else "La etiqueta se encuentra en la portada o contraportada.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.84f)
+                )
+                Button(onClick = onStartScan, enabled = nfcAction != NfcAction.ReadBook, modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(15.dp)) {
+                    Icon(Icons.Default.Nfc, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text(if (nfcAction == NfcAction.ReadBook) "Buscando etiqueta…" else "Iniciar escaneo")
+                }
+                if (nfcAction == NfcAction.ReadBook) OutlinedButton(onClick = onCancel, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(15.dp)) { Text("Cancelar") }
             }
         }
 
-        Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(14.dp)) {
-            Row(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.Refresh, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                Spacer(Modifier.width(8.dp))
-                Text("Si tu teléfono tiene acelerómetro, sacúdelo para actualizar la información local.", style = MaterialTheme.typography.bodySmall)
-            }
-        }
-
-        message?.let {
-            Surface(color = MaterialTheme.colorScheme.tertiaryContainer, shape = RoundedCornerShape(14.dp)) {
-                Text(it, modifier = Modifier.padding(12.dp), style = MaterialTheme.typography.bodyMedium)
-            }
-        }
-
-        scannedBook?.let { book ->
-            Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-                Row(modifier = Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    BookCover(book.title, book.id.toInt(), Modifier.width(72.dp).height(92.dp))
-                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(book.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                        Text(book.author)
-                        Text(if (book.available) "Disponible" else "Actualmente prestado", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (scannedBook != null) {
+            val book = scannedBook
+            Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        BookCover(book.title, book.id.toInt(), Modifier.width(70.dp).height(92.dp), bookId = book.id)
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text("Libro encontrado", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                            Text(book.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Text(book.author, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(if (book.available) "Disponible" else "Actualmente prestado", style = MaterialTheme.typography.labelMedium)
+                        }
+                    }
+                    val canConfirm = if (mode == TransactionMode.BORROW) book.available else !book.available
+                    if (!canConfirm) {
+                        Text(if (mode == TransactionMode.BORROW) "Este libro ya está prestado." else "Este libro no tiene un préstamo activo.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    }
+                    Button(onClick = onConfirm, enabled = canConfirm, modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(15.dp)) {
+                        Icon(Icons.Default.CheckCircle, contentDescription = null)
+                        Spacer(Modifier.width(8.dp))
+                        Text(if (mode == TransactionMode.BORROW) "Confirmar préstamo" else "Confirmar devolución")
                     }
                 }
-                Button(onClick = onConfirm, modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp)) {
-                    Text(if (mode == TransactionMode.BORROW) "Confirmar préstamo" else "Confirmar devolución")
-                }
+            }
+        } else if (!message.isNullOrBlank()) {
+            Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = RoundedCornerShape(15.dp)) {
+                Text(message, modifier = Modifier.fillMaxWidth().padding(13.dp), style = MaterialTheme.typography.bodyMedium)
             }
         }
     }

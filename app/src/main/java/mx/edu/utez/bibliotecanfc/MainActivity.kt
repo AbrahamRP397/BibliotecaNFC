@@ -13,6 +13,10 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.viewmodel.compose.viewModel
+import mx.edu.utez.bibliotecanfc.presentation.LibraryViewModel
+import mx.edu.utez.bibliotecanfc.presentation.LibraryViewModelFactory
+import mx.edu.utez.bibliotecanfc.presentation.NfcAction
+import mx.edu.utez.bibliotecanfc.presentation.NfcResult
 import mx.edu.utez.bibliotecanfc.data.LibraryApi
 import mx.edu.utez.bibliotecanfc.data.LibraryDatabase
 import mx.edu.utez.bibliotecanfc.ui.LibraryApp
@@ -113,7 +117,7 @@ class MainActivity : ComponentActivity() {
         if (!tagHandled.compareAndSet(false, true)) return
         when (val action = activeNfcAction) {
             NfcAction.Idle -> Unit
-            NfcAction.ReadBook, NfcAction.ReadCredential -> {
+            NfcAction.ReadBook -> {
                 val payload = readTextPayload(tag) ?: "UID:${tag.id.joinToString("") { byte -> "%02X".format(byte.toInt() and 0xFF) }}"
                 runOnUiThread { onNfcResult?.invoke(NfcResult.Read(payload)) }
             }
@@ -122,7 +126,7 @@ class MainActivity : ComponentActivity() {
                 val written = writeTextPayload(tag, payload)
                 runOnUiThread {
                     if (written) onNfcResult?.invoke(NfcResult.Written(action.bookId, payload))
-                    else onNfcResult?.invoke(NfcResult.Failed("No se pudo escribir la etiqueta. Usa una etiqueta NDEF compatible y writable."))
+                    else onNfcResult?.invoke(NfcResult.Failed("No se pudo guardar la etiqueta. Prueba con otra etiqueta NFC."))
                 }
             }
         }

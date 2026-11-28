@@ -1,11 +1,32 @@
 # LibroNFC
 
-Aplicación Android nativa en Kotlin para consultar un catálogo escolar y gestionar préstamos/devoluciones mediante etiquetas NFC. Incluye pantallas para alumno y administrador, historial de préstamos y una API REST Spring Boot. El backend puede ejecutarse localmente con H2 o conectarse a MySQL en Railway mediante variables de entorno.
+Aplicación Android nativa en Kotlin para consultar el catálogo de la biblioteca y gestionar préstamos y devoluciones con etiquetas NFC. Incluye perfiles separados para alumnos y administración, una API Spring Boot conectada a MySQL en Railway, portadas compartidas entre dispositivos y una función de recomendación llamada **Lectura Sorpresa**.
 
-## Estructura
+## Estructura del proyecto
 
-- `app/`: Android nativo con Jetpack Compose/Material 3, Room, Retrofit/Gson, lector/escritor NDEF y refresco por acelerómetro.
-- `backend/`: API Spring Boot 4.2.0, Java 17, JDBC, Flyway y almacenamiento persistente en MySQL para Railway; H2 en memoria para desarrollo.
+- `app/src/main/java/.../data`: acceso local con Room y comunicación con la API mediante Retrofit/Gson.
+- `app/src/main/java/.../presentation`: estado de interfaz, operaciones y lógica de presentación.
+- `app/src/main/java/.../ui`: pantallas Compose, componentes y navegación por rol.
+- `backend/src/main/java/.../controller`: endpoints HTTP.
+- `backend/src/main/java/.../dto`: datos de entrada y salida de la API.
+- `backend/src/main/java/.../service`: reglas de negocio.
+- `backend/src/main/java/.../repository`: consultas y persistencia JDBC.
+- `backend/src/main/java/.../config`: seguridad y configuración.
+- `backend/src/main/resources/db/migration`: migraciones versionadas de Flyway.
+
+## Perfiles y funciones
+
+**Alumno:** consulta y busca libros, revisa sus préstamos y utiliza el lector NFC del teléfono para solicitar o devolver un libro. En Inicio puede pedir una **Lectura Sorpresa** con un botón o agitando el teléfono. La sugerencia elige un libro disponible y prioriza una categoría que aún no haya explorado según su historial; si no hay una categoría nueva, busca un título que no haya pedido antes.
+
+**Administrador:** administra el catálogo, registra libros y vincula etiquetas NFC; administra cuentas de alumnos y consulta historiales. No puede solicitar ni devolver libros desde la aplicación. El sistema impide desactivar a un alumno mientras tenga préstamos pendientes, tanto al usar la opción de desactivación como al editar su estado; la API devuelve un conflicto con una explicación para registrar primero la devolución.
+
+El NFC se usa únicamente con etiquetas de libros; el inicio de sesión requiere usuario o matrícula y contraseña. Las cuentas desactivadas conservan su historial, pero ya no pueden iniciar sesión.
+
+## Portadas de libros
+
+Al agregar un libro, administración puede seleccionar una imagen desde documentos/archivos o tomar una foto. Android la reduce y comprime antes de enviarla; el backend acepta JPEG o PNG de hasta 2 MiB y guarda los bytes y el tipo de contenido en MySQL. Los listados del catálogo no incluyen esos bytes: cada dispositivo autorizado consulta la portada por el API, por lo que la imagen persiste y se comparte entre dispositivos. Si un libro no tiene imagen, se muestra una portada decorativa.
+
+La cámara usa `TakePicture` y `FileProvider` con una ruta de caché restringida, siguiendo el patrón del ejemplo docente `CamaraApp`; para archivos se usa el selector nativo de Android `OpenDocument`.
 
 ## Ejecutar el backend localmente
 
@@ -17,26 +38,20 @@ cd backend
 ./mvnw spring-boot:run
 ```
 
-El servidor escucha en `http://localhost:8080`. Comprueba disponibilidad con `GET /api/health`. En local usa H2, por lo que sus datos se pierden al apagar la app. En el primer arranque se cargan libros de demostración. Los pasos de Railway/MySQL y sus variables de conexión están en [`backend/README.md`](backend/README.md).
+El servidor escucha en `http://localhost:8080`; `GET /api/health` no requiere autenticación. En local usa H2 y carga libros de demostración. La guía de MySQL/Railway, configuración y endpoints está en [`backend/README.md`](backend/README.md).
 
-## Ejecutar Android Studio
+## Abrir y ejecutar Android Studio
 
-Abre la carpeta raíz del proyecto en Android Studio y configura el Android SDK 37 o compatible con el `compileSdk` del proyecto. Gradle usa por defecto `http://10.0.2.2:8080/` para desarrollo en emulador; el cleartext se permite únicamente para ese host local. En cualquier otro destino el build exige HTTPS. Inicia el backend antes de acceder para habilitar la sincronización REST.
-
-Para probar en un teléfono físico, configura como `libronfcApiBaseUrl` la dirección HTTPS del backend:
+Abre la carpeta raíz del proyecto en Android Studio. Se requiere Android SDK 37 (o la versión correspondiente al `compileSdk` configurado). La URL HTTPS pública indicada por el usuario está configurada por defecto en `gradle.properties`. Para sobrescribirla al compilar, por ejemplo para usar el emulador Android contra un backend local:
 
 ```bash
-./gradlew :app:assembleDebug -PlibronfcApiBaseUrl=https://TU-DOMINIO-DEL-API/
+./gradlew :app:assembleDebug -PlibronfcApiBaseUrl=http://10.0.2.2:8080/
 ```
 
-Sustituye la dirección de ejemplo por la URL HTTPS real cuando el backend esté protegido y probado. La app Android se comunica con la API, nunca directamente con MySQL. El login requiere contraseña; NFC solo lee/rellena la matrícula y no sustituye la autenticación. La app no permite iniciar sesión sin conexión; si la conexión se pierde después de entrar, Room puede conservar datos locales, pero las operaciones protegidas requieren reconexión.
+HTTP solo está permitido para `10.0.2.2` (emulador local); otras direcciones deben usar HTTPS. La app Android se comunica con la API, nunca directamente con MySQL. No se pudo compilar ni generar un APK en este entorno porque no tiene Android SDK (`ANDROID_HOME`/`ANDROID_SDK_ROOT`); falta sincronizar y compilar en Android Studio, y probar NFC, cámara, selección de archivos, movimiento y carga de portadas en un teléfono compatible.
 
-No se pudo compilar ni generar el APK en este entorno porque falta el Android SDK (`ANDROID_HOME`/`ANDROID_SDK_ROOT`). La lectura/escritura NFC también requiere teléfono compatible y etiquetas NDEF; el emulador no reemplaza esa validación física.
+## Cuentas y datos
 
-## Flujos implementados
+En Railway se configura una cuenta de administrador y una cuenta inicial de prueba de alumno mediante variables de entorno privadas. La gestión de alumnos permite registrar más cuentas desde la aplicación; se requiere matrícula, nombre y contraseña inicial de al menos 12 caracteres. Las contraseñas se almacenan cifradas con BCrypt. El alumno configurado por variables se crea en la tabla de alumnos si aún no existe.
 
-El alumno puede consultar sus préstamos, buscar y filtrar libros, abrir el historial y escanear una etiqueta para solicitar o devolver un libro. El administrador puede ver métricas, registrar y eliminar títulos, vincular etiquetas NFC y revisar préstamos activos/históricos. El detalle de cada operación NFC se confirma en pantalla antes de registrar el préstamo o la devolución.
-
-Las etiquetas de libros usan `LIBRO:<id>` y las credenciales NFC de alumno usan `ALUMNO:<matrícula>`. Una sacudida vuelve a consultar catálogo e historial desde Spring Boot; si no hay conexión durante una sesión ya autenticada, la interfaz conserva Room como caché local. Las altas, bajas y transacciones requieren conexión y no se aplican si el servidor no responde. Si una etiqueta se escribió físicamente sin conexión, la asociación queda solo en la caché Room. El historial completo llega desde el backend; en frío y sin red Room solo puede reconstruir préstamos activos a partir del catálogo y no conserva la fecha original de préstamo.
-
-El API usa HTTP Basic sin estado, BCrypt para procesar contraseñas en el servidor y permisos por rol: alumno solo consulta/gestiona sus préstamos y admin administra libros y consulta todo el historial. Railway necesita cuatro variables privadas para una cuenta de prueba por rol. No son cuentas escolares reales ni permiten todavía dar de alta a muchos alumnos; consulta [`backend/README.md`](backend/README.md) y no despliegues datos personales reales.
+La app conserva una copia local del catálogo para consulta, pero las acciones protegidas y la sincronización requieren conexión. No se deben usar todavía datos personales o credenciales institucionales reales sin revisar las políticas de privacidad, recuperación de contraseña, copias de seguridad y control de acceso.

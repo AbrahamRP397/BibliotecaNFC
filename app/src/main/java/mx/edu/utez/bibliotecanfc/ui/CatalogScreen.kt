@@ -1,5 +1,10 @@
 package mx.edu.utez.bibliotecanfc.ui
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.FileProvider
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -9,14 +14,18 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.AddPhotoAlternate
+import androidx.compose.material.icons.filled.CameraAlt
+import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Nfc
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
@@ -36,22 +45,31 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import mx.edu.utez.bibliotecanfc.data.BookEntity
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.io.File
+import java.io.IOException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 fun CatalogScreen(
     books: List<BookEntity>,
     isAdmin: Boolean,
-    onAddBook: (String, String, String) -> Unit,
+    onAddBook: (String, String, String, ByteArray?) -> Unit,
     onBindTag: (Long) -> Unit,
     onDeleteBook: (Long) -> Unit
 ) {
@@ -60,115 +78,123 @@ fun CatalogScreen(
     var availabilityFilter by rememberSaveable { mutableStateOf("Todas") }
     var showAddDialog by remember { mutableStateOf(false) }
     var selectedBook by remember { mutableStateOf<BookEntity?>(null) }
+    var deletingBook by remember { mutableStateOf<BookEntity?>(null) }
     val categories = listOf("Todas") + books.map { it.category }.distinct().sorted()
     val filtered = books.filter { book ->
-        val matchesText = query.isBlank() || listOf(book.title, book.author, book.category).any { it.contains(query, ignoreCase = true) }
-        val matchesCategory = categoryFilter == "Todas" || book.category == categoryFilter
-        val matchesAvailability = when (availabilityFilter) {
+        val textMatches = query.isBlank() || listOf(book.title, book.author, book.category).any { it.contains(query, ignoreCase = true) }
+        val categoryMatches = categoryFilter == "Todas" || book.category == categoryFilter
+        val availabilityMatches = when (availabilityFilter) {
             "Disponibles" -> book.available
             "Prestados" -> !book.available
             else -> true
         }
-        matchesText && matchesCategory && matchesAvailability
+        textMatches && categoryMatches && availabilityMatches
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text("Catálogo completo", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                Text(if (isAdmin) "Administración local de libros" else "Encuentra tu próxima lectura", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            if (isAdmin) {
-                IconButton(onClick = { showAddDialog = true }) {
-                    Icon(Icons.Default.Add, contentDescription = "Registrar libro", tint = MaterialTheme.colorScheme.primary)
+        Column(modifier = Modifier.padding(horizontal = 18.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Catálogo", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                    Text(if (isAdmin) "Organiza los libros y sus etiquetas." else "Encuentra un libro para tu próxima lectura.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                if (isAdmin) {
+                    IconButton(onClick = { showAddDialog = true }) {
+                        Icon(Icons.Default.Add, contentDescription = "Agregar libro", tint = MaterialTheme.colorScheme.primary)
+                    }
                 }
             }
-        }
-
-        OutlinedTextField(
-            value = query,
-            onValueChange = { query = it },
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-            placeholder = { Text("Buscar título, autor o categoría") },
-            singleLine = true,
-            shape = RoundedCornerShape(18.dp)
-        )
-
-        Row(
-            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            categories.forEach { category ->
-                FilterChip(selected = categoryFilter == category, onClick = { categoryFilter = category }, label = { Text(category) })
+            OutlinedTextField(
+                value = query,
+                onValueChange = { query = it },
+                modifier = Modifier.fillMaxWidth(),
+                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                placeholder = { Text("Buscar título, autor o categoría") },
+                singleLine = true,
+                shape = RoundedCornerShape(16.dp)
+            )
+            Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                categories.forEach { category ->
+                    FilterChip(selected = categoryFilter == category, onClick = { categoryFilter = category }, label = { Text(category) })
+                }
             }
-        }
-        Row(modifier = Modifier.padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("Todas", "Disponibles", "Prestados").forEach { status ->
-                FilterChip(selected = availabilityFilter == status, onClick = { availabilityFilter = status }, label = { Text(status) })
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("Todas", "Disponibles", "Prestados").forEach { status ->
+                    FilterChip(selected = availabilityFilter == status, onClick = { availabilityFilter = status }, label = { Text(status) })
+                }
             }
-        }
-
-        if (isAdmin) {
-            Button(onClick = { showAddDialog = true }, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
-                Icon(Icons.Default.Add, contentDescription = null)
-                Spacer(Modifier.width(8.dp))
-                Text("Registrar nuevo libro")
+            if (isAdmin) {
+                Button(onClick = { showAddDialog = true }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(15.dp)) {
+                    Icon(Icons.Default.Add, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Registrar libro")
+                }
             }
         }
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(14.dp),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 16.dp, end = 16.dp, bottom = 20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             if (filtered.isEmpty()) {
-                item { Text("No hay libros que coincidan con la búsqueda.", modifier = Modifier.padding(14.dp)) }
+                item { CatalogEmptyState(if (query.isBlank()) "El catálogo está vacío" else "No encontramos resultados", if (isAdmin) "Registra un libro para comenzar." else "Prueba con otro título, autor o categoría.") }
             }
             items(filtered, key = { it.id }) { book ->
-                CatalogBookCard(book, isAdmin, onBindTag, onDeleteBook) { selectedBook = book }
+                CatalogBookCard(
+                    book = book,
+                    isAdmin = isAdmin,
+                    onBindTag = { onBindTag(book.id) },
+                    onDelete = { deletingBook = book },
+                    onOpenDetails = { selectedBook = book }
+                )
             }
         }
     }
 
     if (showAddDialog) {
-        AddBookDialog(onDismiss = { showAddDialog = false }) { title, author, category ->
-            onAddBook(title, author, category)
+        AddBookDialog(onDismiss = { showAddDialog = false }) { title, author, category, coverBytes ->
+            onAddBook(title, author, category, coverBytes)
             showAddDialog = false
         }
     }
-    selectedBook?.let { book ->
-        BookDetailsDialog(book = book, isAdmin = isAdmin, onDismiss = { selectedBook = null })
+    selectedBook?.let { book -> BookDetailsDialog(book, isAdmin) { selectedBook = null } }
+    deletingBook?.let { book ->
+        AlertDialog(
+            onDismissRequest = { deletingBook = null },
+            title = { Text("Quitar libro") },
+            text = { Text("¿Quieres quitar «${book.title}» del catálogo? Esta acción no se puede deshacer.") },
+            confirmButton = {
+                TextButton(onClick = { onDeleteBook(book.id); deletingBook = null }) { Text("Quitar") }
+            },
+            dismissButton = { TextButton(onClick = { deletingBook = null }) { Text("Cancelar") } }
+        )
     }
 }
 
 @Composable
-private fun CatalogBookCard(book: BookEntity, isAdmin: Boolean, onBindTag: (Long) -> Unit, onDelete: (Long) -> Unit, onOpenDetails: () -> Unit) {
-    Card(onClick = onOpenDetails, shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-        Row(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            BookCover(book.title, book.id.toInt(), Modifier.width(78.dp).height(100.dp))
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(book.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                Text(book.author, style = MaterialTheme.typography.bodyMedium)
-                Text(book.category, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Surface(
-                    color = if (book.available) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.errorContainer,
-                    shape = RoundedCornerShape(10.dp)
-                ) {
-                    Text(if (book.available) "Disponible" else "Prestado", modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp), style = MaterialTheme.typography.labelSmall)
+private fun CatalogBookCard(book: BookEntity, isAdmin: Boolean, onBindTag: () -> Unit, onDelete: () -> Unit, onOpenDetails: () -> Unit) {
+    Card(onClick = onOpenDetails, shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)) {
+        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(13.dp)) {
+                BookCover(book.title, book.id.toInt(), Modifier.width(76.dp).height(98.dp), bookId = book.id)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text(book.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(book.author, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(book.category, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                    Surface(color = if (book.available) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.errorContainer, shape = RoundedCornerShape(10.dp)) {
+                        Text(if (book.available) "Disponible" else "Prestado", modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp), style = MaterialTheme.typography.labelSmall)
+                    }
                 }
-                if (isAdmin && book.tagPayload == null) {
-                    Text("Sin etiqueta NFC vinculada", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
+                if (isAdmin) {
+                    IconButton(onClick = onDelete) { Icon(Icons.Default.DeleteOutline, contentDescription = "Quitar libro", tint = MaterialTheme.colorScheme.error) }
                 }
             }
             if (isAdmin) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    IconButton(onClick = { onBindTag(book.id) }) {
-                        Icon(Icons.Default.Nfc, contentDescription = "Vincular o escribir etiqueta NFC", tint = MaterialTheme.colorScheme.primary)
-                    }
-                    IconButton(onClick = { onDelete(book.id) }) {
-                        Icon(Icons.Default.Delete, contentDescription = "Eliminar libro", tint = MaterialTheme.colorScheme.error)
-                    }
+                OutlinedButton(onClick = onBindTag, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
+                    Icon(Icons.Default.Nfc, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text(if (book.tagPayload == null) "Vincular etiqueta NFC" else "Cambiar etiqueta NFC")
                 }
             }
         }
@@ -180,18 +206,18 @@ private fun BookDetailsDialog(book: BookEntity, isAdmin: Boolean, onDismiss: () 
     val dateFormat = SimpleDateFormat("dd MMM yyyy", Locale.getDefault())
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Detalle del libro") },
+        title = { Text("Información del libro") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(book.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 Text("Autor: ${book.author}")
                 Text("Categoría: ${book.category}")
-                Text(if (book.available) "Estado: Disponible" else "Estado: Prestado")
+                Text("Estado: ${if (book.available) "Disponible" else "Prestado"}")
                 if (isAdmin && !book.available) {
                     Text("Matrícula: ${book.borrowerId ?: "—"}")
                     Text("Fecha límite: ${book.dueAtMillis?.let { dateFormat.format(Date(it)) } ?: "—"}")
                 }
-                Text("Etiqueta NFC: ${book.tagPayload ?: "Sin vincular"}", style = MaterialTheme.typography.bodySmall)
+                if (isAdmin) Text(if (book.tagPayload == null) "Etiqueta NFC: pendiente" else "Etiqueta NFC: vinculada")
             }
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text("Cerrar") } }
@@ -199,21 +225,147 @@ private fun BookDetailsDialog(book: BookEntity, isAdmin: Boolean, onDismiss: () 
 }
 
 @Composable
-private fun AddBookDialog(onDismiss: () -> Unit, onSave: (String, String, String) -> Unit) {
+private fun AddBookDialog(onDismiss: () -> Unit, onSave: (String, String, String, ByteArray?) -> Unit) {
     var title by rememberSaveable { mutableStateOf("") }
     var author by rememberSaveable { mutableStateOf("") }
     var category by rememberSaveable { mutableStateOf("") }
+    var selectedCover by remember { mutableStateOf<EncodedCover?>(null) }
+    var coverError by remember { mutableStateOf<String?>(null) }
+    var processingCover by remember { mutableStateOf(false) }
+    var cameraFile by remember { mutableStateOf<File?>(null) }
+    var cameraUri by remember { mutableStateOf<Uri?>(null) }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+
+    fun processImage(uri: Uri, temporaryFile: File? = null) {
+        processingCover = true
+        coverError = null
+        scope.launch {
+            val result = runCatching {
+                withContext(Dispatchers.IO) { CoverImageUtils.readAndCompress(context, uri) }
+            }
+            selectedCover = result.getOrNull()
+            coverError = result.exceptionOrNull()?.let { error ->
+                if (error is IOException && error.message?.contains("demasiado grande", ignoreCase = true) == true) {
+                    "La imagen es demasiado grande. Elige una más pequeña o toma otra foto."
+                } else {
+                    "No pudimos abrir esa imagen. Elige otro archivo o toma una foto."
+                }
+            }
+            processingCover = false
+            temporaryFile?.delete()
+            if (cameraFile == temporaryFile) cameraFile = null
+            cameraUri = null
+        }
+    }
+
+    val chooseImage = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) {
+            coverError = "No se seleccionó ninguna imagen. Puedes intentarlo otra vez."
+        } else {
+            processImage(uri)
+        }
+    }
+    val takePicture = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { saved ->
+        val uri = cameraUri
+        val file = cameraFile
+        if (saved && uri != null) {
+            processImage(uri, file)
+        } else {
+            file?.delete()
+            cameraFile = null
+            cameraUri = null
+            coverError = "No se tomó ninguna foto. Puedes intentarlo otra vez o elegir un archivo."
+        }
+    }
+
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Registrar libro") },
+        title = { Text("Agregar libro") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(
+                modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
                 OutlinedTextField(title, { title = it }, label = { Text("Título") }, singleLine = true)
                 OutlinedTextField(author, { author = it }, label = { Text("Autor") }, singleLine = true)
                 OutlinedTextField(category, { category = it }, label = { Text("Categoría") }, singleLine = true)
+                Text("Portada (opcional)", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                selectedCover?.let { cover ->
+                    Image(
+                        bitmap = cover.preview,
+                        contentDescription = "Vista previa de portada",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.size(width = 84.dp, height = 112.dp).clip(RoundedCornerShape(10.dp))
+                    )
+                }
+                OutlinedButton(
+                    onClick = {
+                        runCatching { chooseImage.launch(arrayOf("image/*")) }
+                            .onFailure { coverError = "No pudimos abrir el selector de imágenes. Inténtalo otra vez." }
+                    },
+                    enabled = !processingCover,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(Icons.Default.AddPhotoAlternate, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text(if (selectedCover == null) "Elegir archivo o foto" else "Cambiar portada")
+                }
+                OutlinedButton(
+                    onClick = {
+                        val fileResult = runCatching { CoverImageUtils.createTempImageFile(context) }
+                        if (fileResult.isFailure) {
+                            coverError = "No pudimos preparar la cámara. Inténtalo otra vez."
+                            return@OutlinedButton
+                        }
+                        val file = fileResult.getOrThrow()
+                        val uriResult = runCatching {
+                            FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+                        }
+                        if (uriResult.isFailure) {
+                            file.delete()
+                            coverError = "No pudimos abrir la cámara. Puedes elegir una imagen del dispositivo."
+                            return@OutlinedButton
+                        }
+                        val uri = uriResult.getOrThrow()
+                        cameraFile = file
+                        cameraUri = uri
+                        coverError = null
+                        if (runCatching { takePicture.launch(uri) }.isFailure) {
+                            file.delete()
+                            cameraFile = null
+                            cameraUri = null
+                            coverError = "No pudimos iniciar la cámara. Puedes elegir una imagen del dispositivo."
+                        }
+                    },
+                    enabled = !processingCover,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(Icons.Default.CameraAlt, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Tomar foto")
+                }
+                if (processingCover) Text("Preparando la imagen…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                coverError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
             }
         },
-        confirmButton = { TextButton(onClick = { onSave(title, author, category) }, enabled = title.isNotBlank() && author.isNotBlank() && category.isNotBlank()) { Text("Guardar") } },
+        confirmButton = {
+            TextButton(
+                onClick = { onSave(title, author, category, selectedCover?.bytes) },
+                enabled = title.isNotBlank() && author.isNotBlank() && category.isNotBlank() && !processingCover
+            ) { Text("Guardar libro") }
+        },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } }
     )
+}
+
+@Composable
+private fun CatalogEmptyState(title: String, message: String) {
+    Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+        Column(Modifier.fillMaxWidth().padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Icon(Icons.Default.Search, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Text(message, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
 }

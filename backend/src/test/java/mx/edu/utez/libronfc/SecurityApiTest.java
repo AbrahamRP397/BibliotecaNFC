@@ -16,7 +16,9 @@ import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -95,18 +97,121 @@ class SecurityApiTest {
     }
 
     @Test
-    void studentCannotReturnAnotherStudentsActiveLoan() throws Exception {
+    void administratorCannotBorrowOrReturnBooks() throws Exception {
         mockMvc.perform(post("/api/loans")
                         .header(HttpHeaders.AUTHORIZATION, adminAuthorization())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"bookId\":1,\"borrowerId\":\"OTRA-MATRICULA\"}"))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(post("/api/loans")
+                        .header(HttpHeaders.AUTHORIZATION, studentAuthorization())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"bookId\":1,\"borrowerId\":\"" + studentUsername() + "\"}"))
                 .andExpect(status().isCreated());
 
         mockMvc.perform(post("/api/loans/return")
-                        .header(HttpHeaders.AUTHORIZATION, studentAuthorization())
+                        .header(HttpHeaders.AUTHORIZATION, adminAuthorization())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"bookId\":1}"))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void onlyAdminCanManageStudentsAndCreatedAccountsCanAuthenticate() throws Exception {
+        String studentPassword = "StudentNewPass_2026!";
+        String createStudent = "{\"matricula\":\"S200100\",\"fullName\":\"Alumna de prueba\",\"password\":\"" + studentPassword + "\"}";
+
+        mockMvc.perform(get("/api/students").header(HttpHeaders.AUTHORIZATION, studentAuthorization()))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(post("/api/students")
+                        .header(HttpHeaders.AUTHORIZATION, adminAuthorization())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(createStudent))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.matricula").value("S200100"))
+                .andExpect(jsonPath("$.active").value(true))
+                .andExpect(jsonPath("$.passwordHash").doesNotExist());
+
+        mockMvc.perform(post("/api/auth/login")
+                        .header(HttpHeaders.AUTHORIZATION, basic("S200100", studentPassword))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"identifier\":\"S200100\",\"role\":\"STUDENT\"}"))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/students").header(HttpHeaders.AUTHORIZATION, adminAuthorization()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.matricula == 'S200100')]" ).exists());
+
+        String changedPassword = "StudentChangedPass_2026!";
+        mockMvc.perform(put("/api/students/S200100")
+                        .header(HttpHeaders.AUTHORIZATION, adminAuthorization())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"fullName\":\"Alumna actualizada\",\"active\":true,\"newPassword\":\"" + changedPassword + "\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.fullName").value("Alumna actualizada"));
+
+        mockMvc.perform(delete("/api/students/S200100").header(HttpHeaders.AUTHORIZATION, adminAuthorization()))
+                .andExpect(status().isNoContent());
+        mockMvc.perform(post("/api/auth/login")
+                        .header(HttpHeaders.AUTHORIZATION, basic("S200100", changedPassword))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"identifier\":\"S200100\",\"role\":\"STUDENT\"}"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void deleteAndPutCannotDeactivateStudentWithActiveLoan() throws Exception {
+        String matricula = "S200102";
+        String password = "StudentNewPass_2026!";
+        String studentAuth = basic(matricula, password);
+        mockMvc.perform(post("/api/students")
+                        .header(HttpHeaders.AUTHORIZATION, adminAuthorization())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"matricula\":\"" + matricula + "\",\"fullName\":\"Alumno con préstamo\",\"password\":\"" + password + "\"}"))
+                .andExpect(status().isCreated());
+
+        mockMvc.perform(post("/api/loans")
+                        .header(HttpHeaders.AUTHORIZATION, studentAuth)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"bookId\":1}"))
+                .andExpect(status().isCreated());
+
+        mockMvc.perform(get("/api/students/" + matricula)
+                        .header(HttpHeaders.AUTHORIZATION, adminAuthorization()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.activeLoanCount").value(1));
+
+        mockMvc.perform(delete("/api/students/" + matricula)
+                        .header(HttpHeaders.AUTHORIZATION, adminAuthorization()))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("No se puede desactivar: tiene 1 préstamo(s) pendiente(s). Primero registra la devolución."));
+
+        mockMvc.perform(put("/api/students/" + matricula)
+                        .header(HttpHeaders.AUTHORIZATION, adminAuthorization())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"active\":false}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("No se puede desactivar: tiene 1 préstamo(s) pendiente(s). Primero registra la devolución."));
+    }
+
+    @Test
+    void putCanDeactivateStudentWithoutActiveLoans() throws Exception {
+        String matricula = "S200101";
+        mockMvc.perform(post("/api/students")
+                        .header(HttpHeaders.AUTHORIZATION, adminAuthorization())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"matricula\":\"" + matricula + "\",\"fullName\":\"Alumno sin préstamos\",\"password\":\"StudentNewPass_2026!\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.activeLoanCount").value(0));
+
+        mockMvc.perform(put("/api/students/" + matricula)
+                        .header(HttpHeaders.AUTHORIZATION, adminAuthorization())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"active\":false}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.active").value(false));
     }
 
     @Test

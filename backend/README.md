@@ -1,37 +1,32 @@
 # LibroNFC API
 
-API REST con Spring Boot 4.2.0 y Java 17. Los libros y movimientos se persisten con JDBC; Flyway crea y versiona el esquema. Para desarrollo local se usa H2 en memoria. En Railway se usa MySQL.
+API de Spring Boot 4.2.0 y Java 17. Usa JDBC para la persistencia, Flyway para versionar el esquema, H2 para desarrollo/pruebas y MySQL para Railway.
 
-## Ejecutar localmente
+## Estructura
 
-Desde esta carpeta, con Java 17 o posterior:
+- `controller`: endpoints de libros, préstamos y alumnos.
+- `dto`: objetos de entrada y salida de API.
+- `service`: reglas y validaciones de negocio.
+- `repository`: consultas JDBC y persistencia.
+- `config`: seguridad y configuración de la aplicación.
+- `src/main/resources/db/migration`: esquema Flyway. `V1` crea libros y préstamos; `V2` agrega cuentas de alumnos; `V3` agrega el almacenamiento de portadas.
+
+## Ejecutar y probar localmente
+
+Se requiere Java 17 o posterior. Desde esta carpeta:
 
 ```bash
 ./mvnw test
 ./mvnw spring-boot:run
 ```
 
-El servidor escucha en `http://localhost:8080`; `GET /api/health` permite comprobarlo sin autenticación. H2 se reinicia al detener la app y se carga con los libros demo en el primer inicio. Las migraciones están en `src/main/resources/db/migration`.
+El servidor escucha en `http://localhost:8080`. `GET /api/health` puede consultarse sin autenticación. En local se usa H2 en memoria, que se reinicia al detener el servidor. Si no defines variables de cuenta, se habilitan dos cuentas de demostración solo locales: administrador `admin` / `LocalOnlyAdmin_ChangeMe123!` y alumno `A2026001` / `LocalOnlyStudent_ChangeMe123!`. No uses estos valores en Railway ni con datos reales.
 
-En local se crean dos cuentas de prueba si no defines variables: admin `admin` / `LocalOnlyAdmin_ChangeMe123!` y alumno `A2026001` / `LocalOnlyStudent_ChangeMe123!`. Son valores públicos de desarrollo; nunca los uses en Railway ni con datos reales.
+## Railway y MySQL
 
-## Conectar MySQL de Railway
+La configuración previamente establecida por el usuario conecta el backend con el servicio MySQL de Railway mediante variables privadas. Al desplegar esta versión, Flyway ejecuta las migraciones pendientes sin sustituir la estructura de libros y préstamos. La migración V3 agrega los campos de imagen; la configuración del perfil Railway usa `MEDIUMBLOB` para el binario de la portada.
 
-1. En el mismo proyecto y ambiente de Railway, crea un servicio de base de datos **MySQL** y despliega el backend usando `backend/Dockerfile` (si el repositorio completo es el origen, configura esa ruta como Dockerfile).
-2. En las variables del servicio backend agrega `SPRING_PROFILES_ACTIVE=railway`.
-3. Crea referencias desde el servicio de API a las variables del servicio MySQL. Si el servicio de la base se llama `MySQL`, usa estos valores; si tiene otro nombre, sustituye ese prefijo:
-
-```text
-MYSQLHOST=${{MySQL.MYSQLHOST}}
-MYSQLPORT=${{MySQL.MYSQLPORT}}
-MYSQLDATABASE=${{MySQL.MYSQLDATABASE}}
-MYSQLUSER=${{MySQL.MYSQLUSER}}
-MYSQLPASSWORD=${{MySQL.MYSQLPASSWORD}}
-```
-
-No pegues ni guardes credenciales de Railway ni contraseñas reales en el repositorio, README, Android o este chat. Railway resuelve las referencias de variables al ejecutar el servicio. El perfil `railway` arma la URL JDBC privada y Flyway aplica las migraciones al iniciar.
-
-4. En **Variables** del servicio API crea estas cuatro variables privadas con nombres de usuario y contraseñas que tú elijas. No envíes sus valores por chat y usa contraseñas distintas de al menos 12 caracteres:
+En el servicio del backend deben existir `SPRING_PROFILES_ACTIVE=railway`, referencias al host/puerto/base de datos/usuario/contraseña del servicio MySQL (`MYSQLHOST`, `MYSQLPORT`, `MYSQLDATABASE`, `MYSQLUSER`, `MYSQLPASSWORD`) y estas variables de cuenta de prueba:
 
 ```text
 LIBRONFC_ADMIN_USERNAME
@@ -40,31 +35,29 @@ LIBRONFC_STUDENT_USERNAME
 LIBRONFC_STUDENT_PASSWORD
 ```
 
-El perfil Railway no arranca si falta alguna. Para esta etapa se configura una cuenta de prueba de administrador y una de alumno; no es todavía un sistema de altas de alumnos desde MySQL. No reutilices cuentas ni contraseñas reales. Antes de datos escolares reales habrá que integrar una fuente de identidad/cuentas administrable y revisar privacidad, rotación de secretos, respaldos y políticas de acceso.
+Las contraseñas deben ser privadas, únicas y de al menos 12 caracteres. No las guardes en el repositorio ni las compartas por chat. La cuenta de alumno de prueba indicada por las variables se inserta como “Alumno de prueba” únicamente si la matrícula todavía no existe; las cuentas adicionales se crean desde el panel administrativo. La desactivación es lógica: conserva el historial y bloquea el acceso. Si el alumno tiene uno o más préstamos sin devolver, la API rechaza la desactivación con HTTP 409, ya sea por `DELETE /api/students/{matricula}` o por `PUT` con `active=false`.
 
-La app Android debe apuntar por HTTPS al dominio público del backend, no a MySQL. No generes el dominio todavía: primero configura las variables, espera el despliegue y verifica el API con las pruebas de abajo. Configura la URL de la API en el build Android como se explica en el README principal. Mantén la base de datos en la red privada de Railway; no es necesario habilitar su TCP Proxy para que el backend se conecte.
+La app Android usa el dominio HTTPS público del backend; el servicio de API se conecta a MySQL por la red privada de Railway. No es necesario exponer MySQL mediante TCP Proxy. El proyecto raíz ya incluye como URL Android el dominio que el usuario proporcionó; se puede cambiar con `libronfcApiBaseUrl` para pruebas.
 
-## Endpoints
+## Endpoints y permisos
 
-- Excepto `GET /api/health`, las rutas requieren HTTP Basic. En producción debe usarse siempre HTTPS; Android no persiste la contraseña en APK ni en disco, la mantiene solo en memoria durante la sesión y la elimina al cerrar sesión.
-- `POST /api/auth/login` con `{ "identifier": "A2026001", "role": "STUDENT" }` además requiere Basic Auth; el identificador y rol del cuerpo deben coincidir con la cuenta validada.
-- `GET /api/books` y `GET /api/books/{id}` requieren cuenta de admin o alumno y no exponen la matrícula ni la fecha límite del prestatario.
-- `POST /api/books`, `PUT /api/books/{id}/tag` y `DELETE /api/books/{id}` son solo de admin.
-- `GET /api/loans` devuelve todos los préstamos solo al admin. El alumno siempre obtiene sus propios movimientos; intentar indicar otra matrícula devuelve 403.
-- `POST /api/loans` registra un préstamo por 14 días. El alumno solo puede usar su cuenta autenticada; el admin puede indicar una matrícula para registrar el préstamo.
-- `POST /api/loans/return` lleva `{ "bookId": 1 }`; la API toma identidad y rol de Basic Auth, no del cuerpo.
+Todas las rutas excepto `GET /api/health` requieren HTTP Basic. En producción, las conexiones deben usar HTTPS. Las credenciales deben corresponder a una cuenta activa; Android mantiene la contraseña en memoria durante la sesión y no la guarda en el APK ni en disco.
 
-Prueba local con el alumno de desarrollo:
+- `POST /api/auth/login`: requiere HTTP Basic; el identificador y rol del cuerpo deben coincidir con la cuenta autenticada.
+- `GET /api/books` y `GET /api/books/{id}`: alumno y administrador. Las respuestas de catálogo no incluyen los bytes de las portadas.
+- `POST /api/books`, `PUT /api/books/{id}/tag` y `DELETE /api/books/{id}`: solo administrador.
+- `PUT /api/books/{id}/image`: solo administrador; recibe una parte multipart llamada `file`. Admite JPEG y PNG válidos de hasta 2 MiB y persiste la imagen en MySQL.
+- `GET /api/books/{id}/image`: alumno y administrador autenticados; entrega el binario con su tipo de contenido. Responde 404 si el libro no tiene portada.
+- `GET /api/loans`: el administrador consulta el historial; un alumno solo recibe sus propios movimientos.
+- `POST /api/loans` y `POST /api/loans/return`: solo alumno autenticado. La identidad del prestatario se deriva de la autenticación; el administrador no puede solicitar ni devolver libros.
+- `/api/students`: solo administrador. `GET /api/students` admite búsqueda opcional `query`; `GET /api/students/{matricula}` consulta una cuenta; `POST` crea alumno; `PUT /{matricula}` actualiza nombre/estado y puede restablecer contraseña; `DELETE /{matricula}` desactiva la cuenta, sujeto a la regla de préstamos pendientes.
 
-```bash
-curl -u 'A2026001:LocalOnlyStudent_ChangeMe123!' \
-  -H 'Content-Type: application/json' \
-  -d '{"identifier":"A2026001","role":"STUDENT"}' \
-  http://localhost:8080/api/auth/login
-```
+La contraseña inicial de un alumno debe tener al menos 12 caracteres. No se devuelve ni se almacena en texto claro: se cifra con BCrypt.
 
-La solicitud sin `-u` debe recibir 401 y un alumno que intente escribir en `/api/books` debe recibir 403. Las pruebas automatizadas verifican login correcto/incorrecto, permisos de admin y aislamiento de préstamos.
+## Pruebas
 
-## Límites antes del uso real
+Las pruebas automatizadas cubren autenticación, permisos de libros y préstamos, aislamiento de movimientos, gestión y desactivación de alumnos, bloqueo por préstamos pendientes, y carga/consulta de imágenes con MIME, tamaño y permisos. Deben repetirse después de cada cambio del backend con `./mvnw test`.
 
-La autenticación y autorización básica ya protegen el API, pero las dos cuentas configuradas por variables son solo para pruebas; no equivalen a un directorio de cuentas institucional ni a un sistema de recuperación/rotación de contraseñas. La base contiene datos de prueba. No almacenes información escolar real ni abras acceso público hasta desplegar y verificar los secretos, HTTPS, permisos, copias de seguridad y el modelo institucional de cuentas. Railway administra la infraestructura, pero el esquema, consultas y datos siguen siendo responsabilidad del proyecto. Activa y prueba backups antes de depender de la base para información importante.
+## Antes de usar información real
+
+Las cuentas y la base actuales son para pruebas. Antes de incorporar datos escolares reales, hay que revisar privacidad, recuperación y rotación de contraseñas, permisos institucionales y copias de seguridad; también debe probarse el despliegue actualizado en Railway. No se debe incluir información personal real en ejemplos, registros ni repositorios.
