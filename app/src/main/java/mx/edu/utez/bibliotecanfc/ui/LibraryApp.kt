@@ -55,6 +55,7 @@ fun LibraryApp(viewModel: LibraryViewModel) {
         val books by viewModel.books.collectAsState()
         val loans by viewModel.loans.collectAsState()
         val userId by viewModel.userId.collectAsState()
+        val nfcIdentifier by viewModel.nfcIdentifier.collectAsState()
         val role by viewModel.role.collectAsState()
         val tab by viewModel.tab.collectAsState()
         val transactionMode by viewModel.transactionMode.collectAsState()
@@ -75,10 +76,10 @@ fun LibraryApp(viewModel: LibraryViewModel) {
             LoginScreen(
                 selectedRole = role,
                 message = message,
+                nfcIdentifier = nfcIdentifier,
                 onRoleSelected = viewModel::selectRole,
                 onLogin = viewModel::login,
-                onNfcLogin = viewModel::loginWithNfc,
-                onQuickAdmin = { viewModel.login("ADMIN-DEMO", UserRole.ADMIN) }
+                onNfcLogin = viewModel::loginWithNfc
             )
         } else {
             ShakeDetector(onShake = viewModel::refreshLocalCatalog)
@@ -180,7 +181,7 @@ private fun ProfileScreen(userId: String, role: UserRole, connectionStatus: Stri
         Text(if (role == UserRole.STUDENT) "Matrícula: $userId" else "Usuario: $userId")
         Text("Conexión: $connectionStatus", color = MaterialTheme.colorScheme.primary)
         Text(
-            "La autenticación continúa en modo demostración. Si el servidor no está disponible, el catálogo se consulta desde Room; los cambios locales se identifican en pantalla.",
+            "La sesión se valida con el servidor. Si la conexión se pierde después de iniciar sesión, Room conserva datos locales; las operaciones protegidas requieren conexión.",
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         androidx.compose.material3.Button(onClick = onLogout) { Text("Cerrar sesión") }

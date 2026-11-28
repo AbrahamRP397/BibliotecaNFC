@@ -1,7 +1,6 @@
 package mx.edu.utez.libronfc;
 
 import mx.edu.utez.libronfc.model.LoanDto;
-import mx.edu.utez.libronfc.model.ReturnRequest;
 import mx.edu.utez.libronfc.service.LibraryStore;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -27,7 +26,7 @@ class LibraryStoreTest {
         assertEquals("S100", loan.borrowerId());
         assertEquals(false, store.getBook(1).available());
 
-        LoanDto returned = store.returnBook(new ReturnRequest(1, "S100", "STUDENT"));
+        LoanDto returned = store.returnBook(1, "S100", false);
         assertNotNull(returned.returnedAtMillis());
         assertEquals(true, store.getBook(1).available());
     }
@@ -48,7 +47,7 @@ class LibraryStoreTest {
     @Test
     void keepsLoanHistoryAfterDeletingTheReturnedBook() {
         LoanDto loan = store.borrow(3, "S200");
-        store.returnBook(new ReturnRequest(3, "S200", "STUDENT"));
+        store.returnBook(3, "S200", false);
         store.deleteBook(3);
 
         LoanDto historical = store.listLoans("S200").stream()

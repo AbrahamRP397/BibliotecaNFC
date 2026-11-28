@@ -1,6 +1,7 @@
 package mx.edu.utez.bibliotecanfc.data
 
 import mx.edu.utez.bibliotecanfc.BuildConfig
+import okhttp3.Credentials
 import okhttp3.OkHttpClient
 import retrofit2.Response
 import retrofit2.Retrofit
@@ -15,7 +16,7 @@ import retrofit2.http.Query
 import java.util.concurrent.TimeUnit
 
 data class LoginRequestDto(val identifier: String, val role: String)
-data class LoginResponseDto(val userId: String, val role: String, val demo: Boolean)
+data class LoginResponseDto(val userId: String, val role: String, val authenticated: Boolean)
 data class BookDto(
     val id: Long,
     val title: String,
@@ -43,7 +44,23 @@ data class LoanDto(
     fun toSummary() = LoanSummary(id, bookId, bookTitle, author, borrowerId, borrowedAtMillis, dueAtMillis, returnedAtMillis)
 }
 data class BorrowRequestDto(val bookId: Long, val borrowerId: String)
-data class ReturnRequestDto(val bookId: Long, val borrowerId: String, val role: String)
+data class ReturnRequestDto(val bookId: Long)
+
+object ApiAuthState {
+    @Volatile private var authorizationHeader: String? = null
+
+    @Synchronized
+    fun setCredentials(username: String, password: String) {
+        authorizationHeader = Credentials.basic(username.trim(), password, Charsets.UTF_8)
+    }
+
+    @Synchronized
+    fun clear() {
+        authorizationHeader = null
+    }
+
+    fun currentAuthorizationHeader(): String? = authorizationHeader
+}
 
 interface LibraryApiService {
     @POST("api/auth/login")
@@ -77,6 +94,13 @@ interface LibraryApiService {
 object LibraryApi {
     val service: LibraryApiService by lazy {
         val client = OkHttpClient.Builder()
+            .addInterceptor { chain ->
+                val request = chain.request()
+                val credentials = ApiAuthState.currentAuthorizationHeader()
+                val authenticatedRequest = if (credentials == null) request else
+                    request.newBuilder().header("Authorization", credentials).build()
+                chain.proceed(authenticatedRequest)
+            }
             .connectTimeout(8, TimeUnit.SECONDS)
             .readTimeout(12, TimeUnit.SECONDS)
             .writeTimeout(12, TimeUnit.SECONDS)

@@ -60,15 +60,18 @@ public class LibraryStore {
         jdbc.update("INSERT INTO app_metadata (metadata_key, metadata_value) VALUES (?, ?)", "demo_seeded", "true");
     }
 
-    public LoginResponse login(LoginRequest request) {
+    public LoginResponse login(LoginRequest request, String authenticatedUser, String authenticatedRole) {
         if (request == null || request.identifier() == null || request.identifier().isBlank()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Escribe una matrícula o usuario.");
         }
-        String role = request.role() == null ? "STUDENT" : request.role().trim().toUpperCase(Locale.ROOT);
-        if (!role.equals("STUDENT") && !role.equals("ADMIN")) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El rol debe ser STUDENT o ADMIN.");
+        String role = authenticatedRole == null ? "" : authenticatedRole.trim().toUpperCase(Locale.ROOT);
+        if ((!role.equals("STUDENT") && !role.equals("ADMIN"))
+                || !request.identifier().trim().equalsIgnoreCase(authenticatedUser)
+                || request.role() == null
+                || !role.equals(request.role().trim().toUpperCase(Locale.ROOT))) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "La identidad o el rol no coinciden con la cuenta autenticada.");
         }
-        return new LoginResponse(request.identifier().trim(), role, true);
+        return new LoginResponse(authenticatedUser, role, true);
     }
 
     public List<BookDto> listBooks() {
@@ -148,24 +151,20 @@ public class LibraryStore {
     }
 
     @Transactional
-    public LoanDto returnBook(ReturnRequest request) {
-        if (request == null || blank(request.borrowerId())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La matrícula es obligatoria.");
-        }
-        BookDto book = requireBookForUpdate(request.bookId());
+    public LoanDto returnBook(long bookId, String authenticatedUser, boolean isAdmin) {
+        BookDto book = requireBookForUpdate(bookId);
         if (book.available()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "El libro ya está disponible.");
         }
         List<LoanDto> activeLoans = jdbc.query(
                 "SELECT " + LOAN_COLUMNS + " FROM loans WHERE book_id = ? AND returned_at_millis IS NULL FOR UPDATE",
-                this::mapLoan, request.bookId());
+                this::mapLoan, bookId);
         if (activeLoans.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "No existe un préstamo activo para este libro.");
         }
         LoanDto activeLoan = activeLoans.get(0);
-        boolean isAdmin = "ADMIN".equalsIgnoreCase(request.role());
-        if (!isAdmin && !activeLoan.borrowerId().equalsIgnoreCase(request.borrowerId().trim())) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Este préstamo no corresponde a la matrícula indicada.");
+        if (!isAdmin && !activeLoan.borrowerId().equalsIgnoreCase(authenticatedUser.trim())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Este préstamo no corresponde a tu cuenta.");
         }
         long returnedAt = System.currentTimeMillis();
         jdbc.update("UPDATE loans SET returned_at_millis = ? WHERE id = ?", returnedAt, activeLoan.id());

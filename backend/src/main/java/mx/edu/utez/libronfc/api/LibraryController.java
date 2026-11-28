@@ -10,6 +10,7 @@ import mx.edu.utez.libronfc.model.LoginResponse;
 import mx.edu.utez.libronfc.model.ReturnRequest;
 import mx.edu.utez.libronfc.model.TagInput;
 import mx.edu.utez.libronfc.service.LibraryStore;
+import org.springframework.security.core.Authentication;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -22,6 +23,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 import java.util.Map;
@@ -44,8 +46,8 @@ public class LibraryController {
     }
 
     @PostMapping("/auth/login")
-    public LoginResponse login(@RequestBody LoginRequest request) {
-        return store.login(request);
+    public LoginResponse login(@RequestBody LoginRequest request, Authentication authentication) {
+        return store.login(request, authentication.getName(), role(authentication));
     }
 
     @GetMapping("/books")
@@ -76,18 +78,44 @@ public class LibraryController {
     }
 
     @GetMapping("/loans")
-    public List<LoanDto> listLoans(@RequestParam(required = false) String borrowerId) {
-        return store.listLoans(borrowerId);
+    public List<LoanDto> listLoans(@RequestParam(required = false) String borrowerId, Authentication authentication) {
+        if (isAdmin(authentication)) return store.listLoans(borrowerId);
+        if (borrowerId != null && !borrowerId.isBlank()
+                && !borrowerId.equalsIgnoreCase(authentication.getName())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Solo puedes consultar tus propios préstamos.");
+        }
+        return store.listLoans(authentication.getName());
     }
 
     @PostMapping("/loans")
     @ResponseStatus(HttpStatus.CREATED)
-    public LoanDto borrow(@RequestBody LoanRequest request) {
-        return store.borrow(request.bookId(), request.borrowerId());
+    public LoanDto borrow(@RequestBody LoanRequest request, Authentication authentication) {
+        if (request == null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El libro es obligatorio.");
+        String borrowerId;
+        if (isAdmin(authentication)) {
+            borrowerId = request.borrowerId();
+        } else {
+            if (request.borrowerId() != null && !request.borrowerId().isBlank()
+                    && !request.borrowerId().equalsIgnoreCase(authentication.getName())) {
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "No puedes registrar préstamos para otra matrícula.");
+            }
+            borrowerId = authentication.getName();
+        }
+        return store.borrow(request.bookId(), borrowerId);
     }
 
     @PostMapping("/loans/return")
-    public LoanDto returnBook(@RequestBody ReturnRequest request) {
-        return store.returnBook(request);
+    public LoanDto returnBook(@RequestBody ReturnRequest request, Authentication authentication) {
+        if (request == null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El libro es obligatorio.");
+        return store.returnBook(request.bookId(), authentication.getName(), isAdmin(authentication));
+    }
+
+    private boolean isAdmin(Authentication authentication) {
+        return authentication.getAuthorities().stream()
+                .anyMatch(authority -> authority.getAuthority().equals("ROLE_ADMIN"));
+    }
+
+    private String role(Authentication authentication) {
+        return isAdmin(authentication) ? "ADMIN" : "STUDENT";
     }
 }

@@ -13,6 +13,7 @@ import mx.edu.utez.bibliotecanfc.data.BookDao
 import mx.edu.utez.bibliotecanfc.data.BookEntity
 import mx.edu.utez.bibliotecanfc.data.BookInputDto
 import mx.edu.utez.bibliotecanfc.data.BorrowRequestDto
+import mx.edu.utez.bibliotecanfc.data.ApiAuthState
 import mx.edu.utez.bibliotecanfc.data.LibraryApi
 import mx.edu.utez.bibliotecanfc.data.LibraryApiService
 import mx.edu.utez.bibliotecanfc.data.LoanDto
@@ -54,6 +55,9 @@ class LibraryViewModel(
     private val _userId = MutableStateFlow<String?>(null)
     val userId: StateFlow<String?> = _userId.asStateFlow()
 
+    private val _nfcIdentifier = MutableStateFlow<String?>(null)
+    val nfcIdentifier: StateFlow<String?> = _nfcIdentifier.asStateFlow()
+
     private val _role = MutableStateFlow(UserRole.STUDENT)
     val role: StateFlow<UserRole> = _role.asStateFlow()
 
@@ -94,37 +98,50 @@ class LibraryViewModel(
         }
     }
 
-    fun login(identifier: String, selectedRole: UserRole) {
+    fun login(identifier: String, password: String, selectedRole: UserRole) {
         val cleaned = identifier.trim()
         if (cleaned.isEmpty()) {
             _message.value = "Escribe tu matrícula o usuario para continuar."
             return
         }
-        _role.value = selectedRole
-        _userId.value = cleaned
-        _tab.value = LibraryTab.HOME
-        _scannedBook.value = null
+        if (password.isBlank()) {
+            _message.value = "Escribe tu contraseña para continuar."
+            return
+        }
+        ApiAuthState.clear()
+        ApiAuthState.setCredentials(cleaned, password)
+        _nfcIdentifier.value = null
+        _message.value = "Validando credenciales con el servidor…"
         viewModelScope.launch {
             try {
-                val session = requireBody(api.login(LoginRequestDto(cleaned, selectedRole.name)))
+                val loginResponse = api.login(LoginRequestDto(cleaned, selectedRole.name))
+                if (loginResponse.code() == 401) throw IllegalStateException("Usuario o contraseña incorrectos.")
+                if (loginResponse.code() == 403) throw IllegalStateException("El rol seleccionado no coincide con esta cuenta.")
+                val session = requireBody(loginResponse)
+                if (!session.authenticated || !session.role.equals(selectedRole.name, ignoreCase = true)) {
+                    throw IllegalStateException("El servidor no confirmó el rol seleccionado.")
+                }
                 _userId.value = session.userId
                 _role.value = if (session.role.equals("ADMIN", ignoreCase = true)) UserRole.ADMIN else UserRole.STUDENT
+                _tab.value = LibraryTab.HOME
+                _scannedBook.value = null
                 try {
                     syncFromBackend()
-                    _message.value = "Sesión de demostración iniciada. Catálogo sincronizado con Spring Boot."
+                    _message.value = "Sesión autenticada. Catálogo sincronizado con Spring Boot."
                 } catch (error: Exception) {
                     _connectionStatus.value = "Servidor conectado; caché Room disponible"
                     loadLoansFromCache()
-                    _message.value = "Sesión demo iniciada. No se pudo actualizar el catálogo; se conserva Room."
+                    _message.value = "Sesión autenticada; no se pudo actualizar el catálogo y se conserva Room."
                 }
             } catch (error: IOException) {
+                ApiAuthState.clear()
                 _connectionStatus.value = "Sin servidor · modo local"
-                loadLoansFromCache()
-                _message.value = "No se pudo conectar con Spring Boot. Se usan los datos demo de Room."
+                _message.value = "No se pudo conectar con el servidor; no se inició sesión. Conéctate y vuelve a intentarlo."
             } catch (error: Exception) {
-                _connectionStatus.value = "Sin servidor · modo local"
-                loadLoansFromCache()
-                _message.value = error.message ?: "No se pudo validar la sesión de demostración."
+                ApiAuthState.clear()
+                _userId.value = null
+                _connectionStatus.value = "Servidor conectado · acceso rechazado"
+                _message.value = error.message ?: "No se pudieron validar las credenciales."
             }
         }
     }
@@ -135,13 +152,15 @@ class LibraryViewModel(
 
     fun loginWithNfc() {
         _nfcAction.value = NfcAction.ReadCredential
-        _message.value = "Acerca una credencial NFC con el formato ALUMNO:<matrícula>."
+        _message.value = "Acerca tu credencial NFC. Después tendrás que escribir tu contraseña."
     }
 
     fun logout() {
+        ApiAuthState.clear()
         _userId.value = null
         _scannedBook.value = null
         _nfcAction.value = NfcAction.Idle
+        _nfcIdentifier.value = null
         _message.value = null
         _loans.value = emptyList()
     }
@@ -244,7 +263,9 @@ class LibraryViewModel(
                 if (credential.isBlank() || credential == payload && !payload.startsWith("ALUMNO:")) {
                     _message.value = "La etiqueta no contiene una credencial de alumno válida."
                 } else {
-                    login(credential, UserRole.STUDENT)
+                    _nfcIdentifier.value = credential
+                    _role.value = UserRole.STUDENT
+                    _message.value = "Matrícula leída. Escribe tu contraseña para autenticarte."
                 }
             }
             NfcAction.ReadBook -> viewModelScope.launch {
@@ -280,7 +301,7 @@ class LibraryViewModel(
                         _message.value = "Préstamo registrado en Spring Boot por 14 días."
                     }
                     TransactionMode.RETURN -> {
-                        requireBody(api.returnBook(ReturnRequestDto(book.id, currentUser, _role.value.name)))
+                        requireBody(api.returnBook(ReturnRequestDto(book.id)))
                         bookDao.upsert(book.copy(available = true, borrowerId = null, dueAtMillis = null))
                         refreshLoansAfterWrite()
                         _message.value = "Devolución registrada en Spring Boot."
@@ -369,6 +390,8 @@ class LibraryViewModel(
 
     private fun requireSuccess(response: Response<*>) {
         if (!response.isSuccessful) {
+            if (response.code() == 401) throw IllegalStateException("Usuario o contraseña incorrectos.")
+            if (response.code() == 403) throw IllegalStateException("Tu cuenta no tiene permiso para esta operación.")
             val raw = response.errorBody()?.string()?.takeIf { it.isNotBlank() }
             val detail = raw?.let { body ->
                 runCatching { JSONObject(body).optString("detail").takeIf { it.isNotBlank() } }.getOrNull()

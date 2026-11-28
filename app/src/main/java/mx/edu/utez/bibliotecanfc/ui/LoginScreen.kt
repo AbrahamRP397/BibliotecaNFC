@@ -24,6 +24,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -39,13 +40,17 @@ import mx.edu.utez.bibliotecanfc.UserRole
 fun LoginScreen(
     selectedRole: UserRole,
     message: String?,
+    nfcIdentifier: String?,
     onRoleSelected: (UserRole) -> Unit,
-    onLogin: (String, UserRole) -> Unit,
-    onNfcLogin: () -> Unit,
-    onQuickAdmin: () -> Unit
+    onLogin: (String, String, UserRole) -> Unit,
+    onNfcLogin: () -> Unit
 ) {
     var identifier by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
+
+    LaunchedEffect(nfcIdentifier) {
+        if (!nfcIdentifier.isNullOrBlank()) identifier = nfcIdentifier
+    }
 
     Column(
         modifier = Modifier
@@ -97,13 +102,13 @@ fun LoginScreen(
                     value = password,
                     onValueChange = { password = it },
                     modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Contraseña (solo demostración)") },
+                    label = { Text("Contraseña") },
                     singleLine = true,
                     visualTransformation = PasswordVisualTransformation(),
                     shape = RoundedCornerShape(16.dp)
                 )
                 Button(
-                    onClick = { onLogin(identifier, selectedRole) },
+                    onClick = { onLogin(identifier, password, selectedRole) },
                     enabled = identifier.isNotBlank() && password.isNotBlank(),
                     modifier = Modifier.fillMaxWidth().height(52.dp),
                     shape = RoundedCornerShape(16.dp)
@@ -118,12 +123,7 @@ fun LoginScreen(
                     ) {
                         Icon(Icons.Default.Contactless, contentDescription = null)
                         Spacer(Modifier.width(8.dp))
-                        Text("Ingresar con credencial NFC")
-                    }
-                }
-                if (selectedRole == UserRole.ADMIN) {
-                    OutlinedButton(onClick = onQuickAdmin, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
-                        Text("Acceso rápido de demostración")
+                        Text("Leer matrícula con NFC")
                     }
                 }
                 message?.let {
@@ -132,7 +132,7 @@ fun LoginScreen(
                     }
                 }
                 Text(
-                    "La contraseña no se envía ni se valida. El acceso y los roles son de demostración, no para cuentas reales.",
+                    "La cuenta y el rol se validan en el servidor. En producción, la conexión debe usar HTTPS. La contraseña no se guarda en la APK.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

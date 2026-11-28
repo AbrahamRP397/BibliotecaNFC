@@ -16,7 +16,12 @@ android {
         versionName = "0.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         val apiBaseUrl = providers.gradleProperty("libronfcApiBaseUrl").getOrElse("http://10.0.2.2:8080/")
+        val localEmulatorHttp = apiBaseUrl.startsWith("http://10.0.2.2:")
+        require(apiBaseUrl.startsWith("https://") || localEmulatorHttp) {
+            "La URL de LibroNFC debe usar HTTPS. HTTP solo se permite para el emulador local 10.0.2.2."
+        }
         buildConfigField("String", "LIBRARY_API_BASE_URL", "\"$apiBaseUrl\"")
+        manifestPlaceholders["usesCleartextTraffic"] = localEmulatorHttp.toString()
     }
 
     compileOptions {
