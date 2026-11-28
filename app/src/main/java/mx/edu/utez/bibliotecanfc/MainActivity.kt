@@ -19,6 +19,7 @@ import mx.edu.utez.bibliotecanfc.presentation.NfcAction
 import mx.edu.utez.bibliotecanfc.presentation.NfcResult
 import mx.edu.utez.bibliotecanfc.data.LibraryApi
 import mx.edu.utez.bibliotecanfc.data.LibraryDatabase
+import mx.edu.utez.bibliotecanfc.data.RememberedSessionStore
 import mx.edu.utez.bibliotecanfc.ui.LibraryApp
 import java.nio.charset.Charset
 import java.util.concurrent.atomic.AtomicBoolean
@@ -36,10 +37,11 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         nfcAdapter = NfcAdapter.getDefaultAdapter(this)
         val dao = LibraryDatabase.getInstance(applicationContext).bookDao()
+        val sessionStore = RememberedSessionStore(applicationContext)
 
         setContent {
             val libraryViewModel: LibraryViewModel = viewModel(
-                factory = LibraryViewModelFactory(dao, LibraryApi.service)
+                factory = LibraryViewModelFactory(dao, LibraryApi.service, sessionStore)
             )
             val nfcAction by libraryViewModel.nfcAction.collectAsState()
             SideEffect {

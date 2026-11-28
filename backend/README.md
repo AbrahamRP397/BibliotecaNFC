@@ -41,7 +41,7 @@ La app Android usa el dominio HTTPS público del backend; el servicio de API se 
 
 ## Endpoints y permisos
 
-Todas las rutas excepto `GET /api/health` requieren HTTP Basic. En producción, las conexiones deben usar HTTPS. Las credenciales deben corresponder a una cuenta activa; Android mantiene la contraseña en memoria durante la sesión y no la guarda en el APK ni en disco.
+Todas las rutas excepto `GET /api/health` requieren HTTP Basic. En producción, las conexiones deben usar HTTPS. Las credenciales deben corresponder a una cuenta activa. Para recordar la sesión, Android guarda las credenciales cifradas con AES-GCM en el espacio privado del dispositivo, con una llave protegida por Android Keystore; no se guardan como texto claro ni se incluyen en respaldos. Al cerrar sesión, se elimina el registro local.
 
 - `POST /api/auth/login`: requiere HTTP Basic; el identificador y rol del cuerpo deben coincidir con la cuenta autenticada.
 - `GET /api/books` y `GET /api/books/{id}`: alumno y administrador. Las respuestas de catálogo no incluyen los bytes de las portadas.

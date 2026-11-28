@@ -2,7 +2,6 @@ package mx.edu.utez.bibliotecanfc.ui
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Contactless
@@ -13,6 +12,7 @@ import androidx.compose.material.icons.filled.PeopleAlt
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -60,6 +60,7 @@ fun LibraryApp(viewModel: LibraryViewModel) {
         val loans by viewModel.loans.collectAsState()
         val students by viewModel.students.collectAsState()
         val userId by viewModel.userId.collectAsState()
+        val isRestoringSession by viewModel.isRestoringSession.collectAsState()
         val role by viewModel.role.collectAsState()
         val tab by viewModel.tab.collectAsState()
         val transactionMode by viewModel.transactionMode.collectAsState()
@@ -78,7 +79,17 @@ fun LibraryApp(viewModel: LibraryViewModel) {
             }
         }
 
-        if (userId == null) {
+        if (userId == null && isRestoringSession) {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                androidx.compose.foundation.layout.Column(
+                    horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
+                    verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)
+                ) {
+                    CircularProgressIndicator()
+                    Text("Revisando tu sesión…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        } else if (userId == null) {
             LoginScreen(
                 selectedRole = role,
                 message = message,

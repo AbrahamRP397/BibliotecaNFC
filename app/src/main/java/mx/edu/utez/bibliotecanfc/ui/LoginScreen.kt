@@ -51,7 +51,7 @@ fun LoginScreen(
     onLogin: (String, String, UserRole) -> Unit
 ) {
     var identifier by rememberSaveable { mutableStateOf("") }
-    var password by rememberSaveable { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
     var passwordVisible by remember { mutableStateOf(false) }
 
     Column(

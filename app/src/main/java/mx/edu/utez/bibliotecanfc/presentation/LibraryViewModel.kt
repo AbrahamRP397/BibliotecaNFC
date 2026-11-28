@@ -2,12 +2,14 @@ package mx.edu.utez.bibliotecanfc.presentation
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import mx.edu.utez.bibliotecanfc.data.ApiAuthState
 import mx.edu.utez.bibliotecanfc.data.BookDao
 import mx.edu.utez.bibliotecanfc.data.BookDto
@@ -20,6 +22,7 @@ import mx.edu.utez.bibliotecanfc.data.LoanDto
 import mx.edu.utez.bibliotecanfc.data.LoanSummary
 import mx.edu.utez.bibliotecanfc.data.LoginRequestDto
 import mx.edu.utez.bibliotecanfc.data.ReturnRequestDto
+import mx.edu.utez.bibliotecanfc.data.RememberedSessionStore
 import mx.edu.utez.bibliotecanfc.data.StudentDto
 import mx.edu.utez.bibliotecanfc.data.StudentInputDto
 import mx.edu.utez.bibliotecanfc.data.StudentUpdateDto
@@ -51,6 +54,7 @@ sealed interface NfcResult {
 
 class LibraryViewModel(
     private val bookDao: BookDao,
+    private val sessionStore: RememberedSessionStore,
     private val api: LibraryApiService = LibraryApi.service
 ) : ViewModel() {
     private val _books = MutableStateFlow<List<BookEntity>>(emptyList())
@@ -92,6 +96,9 @@ class LibraryViewModel(
     private val _connectionStatus = MutableStateFlow("Sin conexión")
     val connectionStatus: StateFlow<String> = _connectionStatus.asStateFlow()
 
+    private val _isRestoringSession = MutableStateFlow(true)
+    val isRestoringSession: StateFlow<Boolean> = _isRestoringSession.asStateFlow()
+
     private var demoSeeded = false
 
     init {
@@ -108,6 +115,13 @@ class LibraryViewModel(
                 demoSeeded = true
             }
             bookDao.observeAll().collectLatest { _books.value = it }
+        }
+        viewModelScope.launch {
+            try {
+                restoreRememberedSession()
+            } finally {
+                _isRestoringSession.value = false
+            }
         }
     }
 
@@ -129,6 +143,12 @@ class LibraryViewModel(
                 if (!session.authenticated || !session.role.equals(selectedRole.name, ignoreCase = true)) {
                     throw IllegalStateException("No fue posible validar el acceso. Revisa los datos e inténtalo otra vez.")
                 }
+                val sessionRemembered = try {
+                    withContext(Dispatchers.IO) { sessionStore.save(cleaned, password, selectedRole.name) }
+                    true
+                } catch (_: Exception) {
+                    false
+                }
                 _userId.value = session.userId
                 _role.value = if (session.role.equals("ADMIN", ignoreCase = true)) UserRole.ADMIN else UserRole.STUDENT
                 _tab.value = LibraryTab.HOME
@@ -136,7 +156,11 @@ class LibraryViewModel(
                 _loanFilterStudent.value = null
                 try {
                     syncFromBackend()
-                    _message.value = "¡Bienvenido! Tu información está actualizada."
+                    _message.value = if (sessionRemembered) {
+                        "¡Bienvenido! Tu información está actualizada."
+                    } else {
+                        "Iniciaste sesión, pero no pudimos recordar la sesión en este dispositivo."
+                    }
                 } catch (_: Exception) {
                     _connectionStatus.value = "Conectado parcialmente"
                     loadLoansFromCache()
@@ -155,11 +179,62 @@ class LibraryViewModel(
         }
     }
 
+    private suspend fun restoreRememberedSession() {
+        val remembered = try {
+            withContext(Dispatchers.IO) { sessionStore.load() }
+        } catch (_: Exception) {
+            null
+        } ?: return
+
+        val rememberedRole = when (remembered.role.uppercase()) {
+            "ADMIN" -> UserRole.ADMIN
+            "STUDENT" -> UserRole.STUDENT
+            else -> {
+                withContext(Dispatchers.IO) { sessionStore.clear() }
+                return
+            }
+        }
+
+        ApiAuthState.setCredentials(remembered.identifier, remembered.password)
+        _userId.value = remembered.identifier
+        _role.value = rememberedRole
+        _tab.value = LibraryTab.HOME
+        try {
+            val response = api.login(LoginRequestDto(remembered.identifier, rememberedRole.name))
+            if (response.code() == 401 || response.code() == 403) {
+                withContext(Dispatchers.IO) { sessionStore.clear() }
+                ApiAuthState.clear()
+                _userId.value = null
+                _connectionStatus.value = "Sin conexión"
+                _message.value = "La sesión guardada ya no es válida. Inicia sesión de nuevo."
+                return
+            }
+            val session = requireBody(response)
+            if (!session.authenticated || !session.role.equals(rememberedRole.name, ignoreCase = true)) {
+                withContext(Dispatchers.IO) { sessionStore.clear() }
+                ApiAuthState.clear()
+                _userId.value = null
+                _message.value = "La sesión guardada ya no es válida. Inicia sesión de nuevo."
+                return
+            }
+            _userId.value = session.userId
+            _role.value = if (session.role.equals("ADMIN", ignoreCase = true)) UserRole.ADMIN else UserRole.STUDENT
+            syncFromBackend()
+        } catch (_: IOException) {
+            _connectionStatus.value = "Sin conexión"
+            loadLoansFromCache()
+        } catch (_: Exception) {
+            _connectionStatus.value = "Sin conexión"
+            loadLoansFromCache()
+        }
+    }
+
     fun selectRole(selectedRole: UserRole) {
         _role.value = selectedRole
     }
 
     fun logout() {
+        sessionStore.clear()
         ApiAuthState.clear()
         _userId.value = null
         _scannedBook.value = null
