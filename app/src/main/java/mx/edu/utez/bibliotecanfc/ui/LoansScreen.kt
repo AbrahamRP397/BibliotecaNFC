@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -77,12 +76,17 @@ fun LoansScreen(
             if (canViewAllLoans && filterStudent != null) {
                 OutlinedButton(onClick = onShowAll, shape = RoundedCornerShape(14.dp)) { Text("Ver historial completo") }
             }
-            Text("Estado del préstamo", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("Activos", "Devueltos", "Todos").forEach { option ->
-                    LibraryFilterChip(label = option, selected = filter == option, onClick = { filter = option })
-                }
-            }
+            LibraryFilterMenuButton(
+                groups = listOf(LibraryFilterGroup("Estado del préstamo", filter, listOf(
+                    LibraryFilterOption("Activos", "Activos"),
+                    LibraryFilterOption("Devueltos", "Devueltos"),
+                    LibraryFilterOption("Todos", "Todos")
+                ))),
+                activeFilterCount = if (filter == "Todos") 0 else 1,
+                onOptionSelected = { _, value -> filter = value ?: "Activos" },
+                onClearFilters = { filter = "Todos" },
+                modifier = Modifier.fillMaxWidth()
+            )
         }
 
         LazyColumn(

@@ -6,7 +6,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.FileProvider
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -84,7 +83,7 @@ fun CatalogScreen(
     var selectedBook by remember { mutableStateOf<BookDto?>(null) }
     var editingBook by remember { mutableStateOf<BookDto?>(null) }
     var deletingBook by remember { mutableStateOf<BookDto?>(null) }
-    val categories: List<String?> = listOf(null) + books.map { it.category }.distinct().sorted()
+    val categories = books.map { it.category }.distinct().sorted()
     val filtered = books.filter { book ->
         val textMatches = query.isBlank() || listOf(book.title, book.author, book.category).any { it.contains(query, ignoreCase = true) }
         val categoryMatches = categoryFilter == null || book.category == categoryFilter
@@ -118,18 +117,33 @@ fun CatalogScreen(
                 singleLine = true,
                 shape = RoundedCornerShape(16.dp)
             )
-            Text("Categoría", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                categories.forEach { category ->
-                    LibraryFilterChip(label = category?.let { "Categoría · $it" } ?: "Todas las categorías", selected = categoryFilter == category, onClick = { categoryFilter = category })
-                }
-            }
-            Text("Disponibilidad", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("Todas", "Disponibles", "Prestados").forEach { status ->
-                    LibraryFilterChip(label = status, selected = availabilityFilter == status, onClick = { availabilityFilter = status })
-                }
-            }
+            LibraryFilterMenuButton(
+                groups = listOf(
+                    LibraryFilterGroup(
+                        title = "Categoría",
+                        selectedValue = categoryFilter,
+                        options = listOf(LibraryFilterOption("Todas las categorías", null)) + categories.map { LibraryFilterOption(it, it) }
+                    ),
+                    LibraryFilterGroup(
+                        title = "Disponibilidad",
+                        selectedValue = availabilityFilter,
+                        options = listOf(
+                            LibraryFilterOption("Todos los ejemplares", "Todas"),
+                            LibraryFilterOption("Disponibles", "Disponibles"),
+                            LibraryFilterOption("Prestados", "Prestados")
+                        )
+                    )
+                ),
+                activeFilterCount = (if (categoryFilter != null) 1 else 0) + (if (availabilityFilter != "Todas") 1 else 0),
+                onOptionSelected = { group, value ->
+                    when (group) {
+                        "Categoría" -> categoryFilter = value
+                        "Disponibilidad" -> availabilityFilter = value ?: "Todas"
+                    }
+                },
+                onClearFilters = { categoryFilter = null; availabilityFilter = "Todas" },
+                modifier = Modifier.fillMaxWidth()
+            )
             if (canManageCatalog) {
                 Button(onClick = { showAddDialog = true }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(15.dp)) {
                     Icon(Icons.Default.Add, contentDescription = null)

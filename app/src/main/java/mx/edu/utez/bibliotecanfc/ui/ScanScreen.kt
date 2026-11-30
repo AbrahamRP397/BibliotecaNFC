@@ -75,10 +75,26 @@ fun ScanScreen(
                 }
                 Text(if (isReading) "Acerca el teléfono a la etiqueta" else "Listo para escanear", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.Bold)
                 Text(if (isLibrarian) "Cada etiqueta está vinculada a un ejemplar físico único." else "Cada etiqueta identifica un ejemplar; las existencias del título no sustituyen su estado individual.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimary, maxLines = 3)
-                Button(onClick = onStartScan, enabled = !isReading, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), shape = RoundedCornerShape(15.dp), colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.onPrimary, contentColor = MaterialTheme.colorScheme.primary)) {
+                Button(
+                    onClick = onStartScan,
+                    enabled = !isReading,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                    shape = RoundedCornerShape(15.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.onPrimary,
+                        contentColor = MaterialTheme.colorScheme.primary,
+                        disabledContainerColor = MaterialTheme.colorScheme.onPrimary,
+                        disabledContentColor = MaterialTheme.colorScheme.primary
+                    )
+                ) {
                     Icon(Icons.Default.Nfc, contentDescription = null); Spacer(Modifier.width(8.dp)); Text(if (isReading) "Buscando etiqueta…" else "Iniciar escaneo")
                 }
-                if (isReading) OutlinedButton(onClick = onCancel, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(15.dp)) { Text("Cancelar") }
+                if (isReading) OutlinedButton(
+                    onClick = onCancel,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(15.dp),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onPrimary)
+                ) { Text("Cancelar") }
             }
         }
         if (scannedCopy != null && scannedBook != null) {

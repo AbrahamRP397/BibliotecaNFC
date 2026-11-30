@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -124,12 +123,17 @@ private fun StaffScreen(
                 value = query, onValueChange = { query = it }, modifier = Modifier.fillMaxWidth(),
                 label = { Text("Buscar personal") }, placeholder = { Text("Nombre o usuario") }, singleLine = true, shape = RoundedCornerShape(16.dp)
             )
-            Text("Estado de la cuenta", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("Todos", "Activos", "Inactivos").forEach { option ->
-                    LibraryFilterChip(label = option, selected = activeFilter == option, onClick = { activeFilter = option })
-                }
-            }
+            LibraryFilterMenuButton(
+                groups = listOf(LibraryFilterGroup("Estado de la cuenta", activeFilter, listOf(
+                    LibraryFilterOption("Todos", "Todos"),
+                    LibraryFilterOption("Activos", "Activos"),
+                    LibraryFilterOption("Inactivos", "Inactivos")
+                ))),
+                activeFilterCount = if (activeFilter == "Todos") 0 else 1,
+                onOptionSelected = { _, value -> activeFilter = value ?: "Todos" },
+                onClearFilters = { activeFilter = "Todos" },
+                modifier = Modifier.fillMaxWidth()
+            )
             Text("${filtered.size} ${if (filtered.size == 1) "cuenta" else "cuentas"}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         LazyColumn(
