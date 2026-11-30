@@ -8,5 +8,7 @@ public record BookDto(
         String tagPayload,
         boolean available,
         String borrowerId,
-        Long dueAtMillis
+        Long dueAtMillis,
+        int totalCopies,
+        int availableCopies
 ) { }

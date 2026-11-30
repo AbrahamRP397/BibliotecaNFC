@@ -47,7 +47,7 @@ import java.util.Locale
 @Composable
 fun LoansScreen(
     loans: List<LoanSummary>,
-    isAdmin: Boolean,
+    canViewAllLoans: Boolean,
     filterStudent: String?,
     onShowAll: () -> Unit
 ) {
@@ -64,18 +64,18 @@ fun LoansScreen(
 
     Column(modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.padding(horizontal = 18.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(if (isAdmin) "Historial de préstamos" else "Mis préstamos", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            Text(if (canViewAllLoans) "Historial de préstamos" else "Mis préstamos", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
             Text(
                 when {
                     filterStudent != null -> "Movimientos de la matrícula $filterStudent"
-                    isAdmin -> "Consulta el estado y los detalles de cada préstamo."
+                    canViewAllLoans -> "Consulta el estado y los detalles de cada préstamo."
                     else -> "Revisa tus libros y sus fechas de devolución."
                 },
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
-            if (isAdmin && filterStudent != null) {
+            if (canViewAllLoans && filterStudent != null) {
                 OutlinedButton(onClick = onShowAll, shape = RoundedCornerShape(14.dp)) { Text("Ver historial completo") }
             }
             Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -101,19 +101,19 @@ fun LoansScreen(
                     }
                 }
             }
-            items(filtered, key = { it.id }) { loan ->
-                LoanHistoryCard(loan = loan, isAdmin = isAdmin, now = now) { selectedLoan = loan }
+            items(filtered, key = { "${it.id}-${it.copyId}-${it.borrowedAtMillis}" }) { loan ->
+                LoanHistoryCard(loan = loan, canViewAllLoans = canViewAllLoans, now = now) { selectedLoan = loan }
             }
         }
     }
 
     selectedLoan?.let { loan ->
-        LoanDetailDialog(loan = loan, isAdmin = isAdmin, onDismiss = { selectedLoan = null })
+        LoanDetailDialog(loan = loan, canViewAllLoans = canViewAllLoans, onDismiss = { selectedLoan = null })
     }
 }
 
 @Composable
-private fun LoanHistoryCard(loan: LoanSummary, isAdmin: Boolean, now: Long, onOpen: () -> Unit) {
+private fun LoanHistoryCard(loan: LoanSummary, canViewAllLoans: Boolean, now: Long, onOpen: () -> Unit) {
     val overdue = loan.isActive && loan.dueAtMillis <= now
     val status = when {
         !loan.isActive -> "Devuelto"
@@ -126,7 +126,8 @@ private fun LoanHistoryCard(loan: LoanSummary, isAdmin: Boolean, now: Long, onOp
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(loan.bookTitle, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(loan.author, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (isAdmin) Text("Matrícula · ${loan.borrowerId}", style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("Ejemplar · ${loan.copyId}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, maxLines = 1)
+                if (canViewAllLoans) Text("Matrícula · ${loan.borrowerId}", style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(if (loan.isActive) "Entrega · ${date(loan.dueAtMillis)}" else "Devuelto · ${date(loan.returnedAtMillis ?: loan.dueAtMillis)}", style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             StatusChip(status, overdue)
@@ -146,7 +147,7 @@ private fun StatusChip(status: String, overdue: Boolean) {
 }
 
 @Composable
-private fun LoanDetailDialog(loan: LoanSummary, isAdmin: Boolean, onDismiss: () -> Unit) {
+private fun LoanDetailDialog(loan: LoanSummary, canViewAllLoans: Boolean, onDismiss: () -> Unit) {
     val overdue = loan.isActive && loan.dueAtMillis <= System.currentTimeMillis()
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -155,12 +156,18 @@ private fun LoanDetailDialog(loan: LoanSummary, isAdmin: Boolean, onDismiss: () 
             Column(Modifier.fillMaxWidth().heightIn(max = 380.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(loan.bookTitle, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 Text("Autor: ${loan.author}")
-                if (isAdmin) Text("Matrícula del alumno: ${loan.borrowerId}")
+                Text("Ejemplar: ${loan.copyId}")
+                if (canViewAllLoans) Text("Matrícula del alumno: ${loan.borrowerId}")
                 Text("Estado: ${if (!loan.isActive) "Devuelto" else if (overdue) "Vencido" else "Activo"}")
                 loan.borrowedAtMillis?.let { Text("Fecha de préstamo: ${date(it)}") }
                     ?: Text("Fecha de préstamo: no disponible")
                 Text("Fecha límite: ${date(loan.dueAtMillis)}")
                 loan.returnedAtMillis?.let { Text("Fecha de devolución: ${date(it)}") }
+                loan.conditionStatus?.let { status ->
+                    Text("Condición al devolver: ${if (status.equals("GOOD", true)) "Buen estado" else "Con daño o detalles"}")
+                }
+                loan.observations?.takeIf { it.isNotBlank() }?.let { Text("Observaciones: $it") }
+                loan.returnedBy?.let { Text("Registró devolución: $it") }
             }
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text("Cerrar") } }

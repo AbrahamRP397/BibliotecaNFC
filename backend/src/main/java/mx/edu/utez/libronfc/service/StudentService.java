@@ -3,6 +3,7 @@ package mx.edu.utez.libronfc.service;
 import mx.edu.utez.libronfc.dto.StudentDto;
 import mx.edu.utez.libronfc.dto.StudentInput;
 import mx.edu.utez.libronfc.dto.StudentUpdateInput;
+import mx.edu.utez.libronfc.repository.StaffRepository;
 import mx.edu.utez.libronfc.repository.StudentRepository;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
@@ -17,10 +18,12 @@ import java.util.List;
 @Service
 public class StudentService {
     private final StudentRepository repository;
+    private final StaffRepository staff;
     private final PasswordEncoder passwordEncoder;
 
-    public StudentService(StudentRepository repository, PasswordEncoder passwordEncoder) {
+    public StudentService(StudentRepository repository, StaffRepository staff, PasswordEncoder passwordEncoder) {
         this.repository = repository;
+        this.staff = staff;
         this.passwordEncoder = passwordEncoder;
     }
 
@@ -39,7 +42,7 @@ public class StudentService {
         String matricula = requireMatricula(input.matricula());
         String fullName = requireName(input.fullName());
         validatePassword(input.password());
-        if (repository.exists(matricula)) throw new ResponseStatusException(HttpStatus.CONFLICT, "Ya existe un alumno con esa matrícula.");
+        if (repository.exists(matricula) || staff.exists(matricula)) throw new ResponseStatusException(HttpStatus.CONFLICT, "La matrícula ya está ocupada por otra cuenta.");
         try {
             return repository.insert(matricula, fullName, passwordEncoder.encode(input.password()), System.currentTimeMillis());
         } catch (DuplicateKeyException ex) {

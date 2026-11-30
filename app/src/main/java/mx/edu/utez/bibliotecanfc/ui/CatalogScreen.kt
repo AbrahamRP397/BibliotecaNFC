@@ -59,7 +59,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import mx.edu.utez.bibliotecanfc.data.BookEntity
+import mx.edu.utez.bibliotecanfc.data.BookDto
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -70,27 +70,28 @@ import kotlinx.coroutines.withContext
 
 @Composable
 fun CatalogScreen(
-    books: List<BookEntity>,
-    isAdmin: Boolean,
+    books: List<BookDto>,
+    canManageCatalog: Boolean,
+    canAddCopy: Boolean,
     onAddBook: (String, String, String, ByteArray?) -> Unit,
+    onAddCopy: (Long) -> Unit,
     onUpdateBook: (Long, String, String, String, ByteArray?, Boolean) -> Unit,
-    onBindTag: (Long) -> Unit,
     onDeleteBook: (Long) -> Unit
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     var categoryFilter by rememberSaveable { mutableStateOf("Todas") }
     var availabilityFilter by rememberSaveable { mutableStateOf("Todas") }
     var showAddDialog by remember { mutableStateOf(false) }
-    var selectedBook by remember { mutableStateOf<BookEntity?>(null) }
-    var editingBook by remember { mutableStateOf<BookEntity?>(null) }
-    var deletingBook by remember { mutableStateOf<BookEntity?>(null) }
+    var selectedBook by remember { mutableStateOf<BookDto?>(null) }
+    var editingBook by remember { mutableStateOf<BookDto?>(null) }
+    var deletingBook by remember { mutableStateOf<BookDto?>(null) }
     val categories = listOf("Todas") + books.map { it.category }.distinct().sorted()
     val filtered = books.filter { book ->
         val textMatches = query.isBlank() || listOf(book.title, book.author, book.category).any { it.contains(query, ignoreCase = true) }
         val categoryMatches = categoryFilter == "Todas" || book.category == categoryFilter
         val availabilityMatches = when (availabilityFilter) {
-            "Disponibles" -> book.available
-            "Prestados" -> !book.available
+            "Disponibles" -> book.availableCopies > 0
+            "Prestados" -> book.totalCopies > book.availableCopies
             else -> true
         }
         textMatches && categoryMatches && availabilityMatches
@@ -101,11 +102,11 @@ fun CatalogScreen(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("Catálogo", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                    Text(if (isAdmin) "Organiza los libros y sus etiquetas." else "Encuentra un libro para tu próxima lectura.", color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(if (canManageCatalog) "Gestiona títulos, ejemplares, portadas y etiquetas NFC." else "Encuentra un título para tu próxima lectura.", color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
-                if (isAdmin) {
+                if (canManageCatalog) {
                     IconButton(onClick = { showAddDialog = true }) {
-                        Icon(Icons.Default.Add, contentDescription = "Agregar libro", tint = MaterialTheme.colorScheme.primary)
+                        Icon(Icons.Default.Add, contentDescription = "Agregar título", tint = MaterialTheme.colorScheme.primary)
                     }
                 }
             }
@@ -128,11 +129,11 @@ fun CatalogScreen(
                     FilterChip(selected = availabilityFilter == status, onClick = { availabilityFilter = status }, label = { Text(status, maxLines = 1, softWrap = false) })
                 }
             }
-            if (isAdmin) {
+            if (canManageCatalog) {
                 Button(onClick = { showAddDialog = true }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(15.dp)) {
                     Icon(Icons.Default.Add, contentDescription = null)
                     Spacer(Modifier.width(8.dp))
-                    Text("Registrar libro")
+                    Text("Registrar título")
                 }
             }
         }
@@ -143,13 +144,14 @@ fun CatalogScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             if (filtered.isEmpty()) {
-                item { CatalogEmptyState(if (query.isBlank()) "El catálogo está vacío" else "No encontramos resultados", if (isAdmin) "Registra un libro para comenzar." else "Prueba con otro título, autor o categoría.") }
+                item { CatalogEmptyState(if (query.isBlank()) "El catálogo está vacío" else "No encontramos resultados", if (canManageCatalog) "Registra un título para comenzar." else "Prueba con otro título, autor o categoría.") }
             }
             items(filtered, key = { it.id }) { book ->
                 CatalogBookCard(
                     book = book,
-                    isAdmin = isAdmin,
-                    onBindTag = { onBindTag(book.id) },
+                    canManageCatalog = canManageCatalog,
+                    canAddCopy = canAddCopy,
+                    onAddCopy = { onAddCopy(book.id) },
                     onDelete = { deletingBook = book },
                     onOpenDetails = { selectedBook = book }
                 )
@@ -166,7 +168,7 @@ fun CatalogScreen(
     selectedBook?.let { book ->
         BookDetailsDialog(
             book = book,
-            isAdmin = isAdmin,
+            canManageCatalog = canManageCatalog,
             onEditBook = { selectedBook = null; editingBook = book },
             onDismiss = { selectedBook = null }
         )
@@ -184,8 +186,8 @@ fun CatalogScreen(
     deletingBook?.let { book ->
         AlertDialog(
             onDismissRequest = { deletingBook = null },
-            title = { Text("Quitar libro") },
-            text = { Text("El libro se quitará del catálogo. Esta acción no se puede deshacer.") },
+            title = { Text("Quitar título") },
+            text = { Text("El título se quitará del catálogo. El servidor validará si puede eliminarse.") },
             confirmButton = {
                 TextButton(onClick = { onDeleteBook(book.id); deletingBook = null }) { Text("Quitar") }
             },
@@ -195,7 +197,7 @@ fun CatalogScreen(
 }
 
 @Composable
-private fun CatalogBookCard(book: BookEntity, isAdmin: Boolean, onBindTag: () -> Unit, onDelete: () -> Unit, onOpenDetails: () -> Unit) {
+private fun CatalogBookCard(book: BookDto, canManageCatalog: Boolean, canAddCopy: Boolean, onAddCopy: () -> Unit, onDelete: () -> Unit, onOpenDetails: () -> Unit) {
     Card(onClick = onOpenDetails, shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(13.dp)) {
@@ -204,19 +206,19 @@ private fun CatalogBookCard(book: BookEntity, isAdmin: Boolean, onBindTag: () ->
                     Text(book.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Text(book.author, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(book.category, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Surface(color = if (book.available) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.errorContainer, shape = RoundedCornerShape(10.dp)) {
-                        Text(if (book.available) "Disponible" else "Prestado", modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp), style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                    Surface(color = if (book.availableCopies > 0) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.errorContainer, shape = RoundedCornerShape(10.dp)) {
+                        Text("${book.availableCopies} disponibles de ${book.totalCopies}", modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp), style = MaterialTheme.typography.labelSmall, maxLines = 1)
                     }
                 }
-                if (isAdmin) {
+                if (canManageCatalog) {
                     IconButton(onClick = onDelete) { Icon(Icons.Default.DeleteOutline, contentDescription = "Quitar libro", tint = MaterialTheme.colorScheme.error) }
                 }
             }
-            if (isAdmin) {
-                OutlinedButton(onClick = onBindTag, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
+            if (canAddCopy) {
+                OutlinedButton(onClick = onAddCopy, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
                     Icon(Icons.Default.Nfc, contentDescription = null)
                     Spacer(Modifier.width(8.dp))
-                    Text(if (book.tagPayload == null) "Vincular etiqueta NFC" else "Cambiar etiqueta NFC")
+                    Text("Agregar ejemplar y enlazar NFC")
                 }
             }
         }
@@ -224,27 +226,22 @@ private fun CatalogBookCard(book: BookEntity, isAdmin: Boolean, onBindTag: () ->
 }
 
 @Composable
-private fun BookDetailsDialog(book: BookEntity, isAdmin: Boolean, onEditBook: () -> Unit, onDismiss: () -> Unit) {
-    val dateFormat = SimpleDateFormat("dd MMM yyyy", Locale.getDefault())
+private fun BookDetailsDialog(book: BookDto, canManageCatalog: Boolean, onEditBook: () -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Información del libro") },
+        title = { Text("Información del título") },
         text = {
             Column(Modifier.fillMaxWidth().heightIn(max = 380.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(book.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 Text("Autor: ${book.author}")
                 Text("Categoría: ${book.category}")
-                Text("Estado: ${if (book.available) "Disponible" else "Prestado"}")
-                if (isAdmin && !book.available) {
-                    Text("Matrícula: ${book.borrowerId ?: "—"}")
-                    Text("Fecha límite: ${book.dueAtMillis?.let { dateFormat.format(Date(it)) } ?: "—"}")
-                }
-                if (isAdmin) Text(if (book.tagPayload == null) "Etiqueta NFC: pendiente" else "Etiqueta NFC: vinculada")
-                if (isAdmin) {
+                Text("Disponibilidad: ${book.availableCopies} ejemplares disponibles de ${book.totalCopies}")
+                Text("Los estados y etiquetas se administran por ejemplar.")
+                if (canManageCatalog) {
                     OutlinedButton(onClick = onEditBook, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
                         Icon(Icons.Default.AddPhotoAlternate, contentDescription = null)
                         Spacer(Modifier.width(8.dp))
-                        Text("Editar libro")
+                        Text("Editar título y portada")
                     }
                 }
             }
@@ -319,7 +316,7 @@ private fun AddBookDialog(onDismiss: () -> Unit, onSave: (String, String, String
 
     AlertDialog(
         onDismissRequest = onDismiss,
-            title = { Text("Agregar libro") },
+            title = { Text("Agregar título") },
         text = {
             Column(
                 modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp).verticalScroll(rememberScrollState()),
@@ -396,7 +393,7 @@ private fun AddBookDialog(onDismiss: () -> Unit, onSave: (String, String, String
             TextButton(
                 onClick = { onSave(title, author, category, selectedCover?.bytes) },
                 enabled = title.isNotBlank() && author.isNotBlank() && category.isNotBlank() && !processingCover
-            ) { Text("Guardar libro") }
+            ) { Text("Guardar título") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } }
     )

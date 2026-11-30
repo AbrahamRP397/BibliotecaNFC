@@ -133,13 +133,13 @@ class BookImageApiTest {
     }
 
     private String studentAuthorization() {
-        return basic(environment.getRequiredProperty("libronfc.auth.student.username"),
-                environment.getRequiredProperty("libronfc.auth.student.password"));
+        return basic(environment.getRequiredProperty("libronfc.bootstrap.student.username"),
+                environment.getRequiredProperty("libronfc.bootstrap.student.password"));
     }
 
     private String adminAuthorization() {
-        return basic(environment.getRequiredProperty("libronfc.auth.admin.username"),
-                environment.getRequiredProperty("libronfc.auth.admin.password"));
+        return basic(environment.getRequiredProperty("libronfc.bootstrap.admin.username"),
+                environment.getRequiredProperty("libronfc.bootstrap.admin.password"));
     }
 
     private String basic(String username, String password) {

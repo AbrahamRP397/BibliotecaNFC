@@ -14,17 +14,8 @@ interface BookDao {
     @Query("SELECT * FROM books WHERE id = :id LIMIT 1")
     suspend fun findById(id: Long): BookEntity?
 
-    @Query("SELECT * FROM books WHERE tagPayload = :payload LIMIT 1")
-    suspend fun findByTag(payload: String): BookEntity?
-
     @Query("SELECT COUNT(*) FROM books")
     suspend fun count(): Int
-
-    @Insert(onConflict = OnConflictStrategy.ABORT)
-    suspend fun insert(book: BookEntity): Long
-
-    @Insert(onConflict = OnConflictStrategy.ABORT)
-    suspend fun insertAll(books: List<BookEntity>)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(book: BookEntity)
@@ -32,18 +23,24 @@ interface BookDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertAll(books: List<BookEntity>)
 
-    @Query("DELETE FROM books")
-    suspend fun clearAll()
-
-    @Query("UPDATE books SET tagPayload = :payload WHERE id = :bookId")
-    suspend fun setTag(bookId: Long, payload: String)
-
-    @Query("UPDATE books SET available = 0, borrowerId = :borrowerId, dueAtMillis = :dueAtMillis WHERE id = :bookId AND available = 1")
-    suspend fun borrow(bookId: Long, borrowerId: String, dueAtMillis: Long): Int
-
-    @Query("UPDATE books SET available = 1, borrowerId = NULL, dueAtMillis = NULL WHERE id = :bookId AND available = 0")
-    suspend fun returnBook(bookId: Long): Int
-
     @Query("DELETE FROM books WHERE id = :bookId")
     suspend fun deleteById(bookId: Long)
+}
+
+@Dao
+interface CopyDao {
+    @Query("SELECT * FROM copies WHERE bookId = :bookId ORDER BY id")
+    suspend fun findByBookId(bookId: Long): List<CopyEntity>
+
+    @Query("SELECT * FROM copies WHERE id = :copyId LIMIT 1")
+    suspend fun findById(copyId: Long): CopyEntity?
+
+    @Query("SELECT * FROM copies WHERE tagPayload = :payload LIMIT 1")
+    suspend fun findByTag(payload: String): CopyEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(copy: CopyEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(copies: List<CopyEntity>)
 }

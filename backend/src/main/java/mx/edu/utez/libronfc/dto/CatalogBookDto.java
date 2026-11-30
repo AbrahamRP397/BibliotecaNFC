@@ -6,9 +6,12 @@ public record CatalogBookDto(
         String author,
         String category,
         String tagPayload,
-        boolean available
+        boolean available,
+        int totalCopies,
+        int availableCopies
 ) {
     public static CatalogBookDto from(BookDto book) {
-        return new CatalogBookDto(book.id(), book.title(), book.author(), book.category(), book.tagPayload(), book.available());
+        return new CatalogBookDto(book.id(), book.title(), book.author(), book.category(), null,
+                book.availableCopies() > 0, book.totalCopies(), book.availableCopies());
     }
 }

@@ -36,7 +36,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import mx.edu.utez.bibliotecanfc.presentation.UserRole
-import mx.edu.utez.bibliotecanfc.data.BookEntity
+import mx.edu.utez.bibliotecanfc.data.BookDto
 import mx.edu.utez.bibliotecanfc.data.LoanSummary
 import mx.edu.utez.bibliotecanfc.data.StudentDto
 import java.text.SimpleDateFormat
@@ -47,10 +47,10 @@ import java.util.Locale
 fun HomeScreen(
     userId: String,
     role: UserRole,
-    books: List<BookEntity>,
+    books: List<BookDto>,
     loans: List<LoanSummary>,
     students: List<StudentDto>,
-    discoveredBook: BookEntity?,
+    discoveredBook: BookDto?,
     onOpenCatalog: () -> Unit,
     onOpenScan: () -> Unit,
     onOpenLoans: () -> Unit,
@@ -68,9 +68,9 @@ fun HomeScreen(
         item {
             Card(shape = RoundedCornerShape(28.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primary)) {
                 Column(Modifier.fillMaxWidth().padding(22.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(if (role == UserRole.ADMIN) "PANEL DE BIBLIOTECA" else "TU ESPACIO DE LECTURA", color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.76f), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                    Text(when (role) { UserRole.ADMIN -> "PANEL DE BIBLIOTECA"; UserRole.LIBRARIAN -> "SERVICIO DE BIBLIOTECA"; UserRole.STUDENT -> "TU ESPACIO DE LECTURA" }, color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.76f), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
                     Text(
-                        if (role == UserRole.ADMIN) "Hola, administrador" else "Hola, $userId",
+                        when (role) { UserRole.ADMIN -> "Hola, administrador"; UserRole.LIBRARIAN -> "Hola, bibliotecario"; UserRole.STUDENT -> "Hola, $userId" },
                         style = MaterialTheme.typography.headlineMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onPrimary,
@@ -78,7 +78,7 @@ fun HomeScreen(
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        if (role == UserRole.ADMIN) "Todo lo que necesitas para organizar la biblioteca." else "Encuentra un libro y disfruta tu próxima lectura.",
+                        when (role) { UserRole.ADMIN -> "Todo lo que necesitas para organizar la biblioteca."; UserRole.LIBRARIAN -> "Gestiona el catálogo, los ejemplares y la atención a alumnos."; UserRole.STUDENT -> "Encuentra un título y disfruta tu próxima lectura." },
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.88f),
                         maxLines = 2,
@@ -101,7 +101,7 @@ fun HomeScreen(
                 Spacer(Modifier.height(10.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                     QuickActionCard("Libros", "Altas y etiquetas", Icons.Default.LibraryBooks, MaterialTheme.colorScheme.secondaryContainer, Modifier.weight(1f), onOpenCatalog)
-                    QuickActionCard("Alumnos", "Cuentas y datos", Icons.Default.PeopleAlt, MaterialTheme.colorScheme.tertiaryContainer, Modifier.weight(1f), onOpenStudents)
+                    QuickActionCard("Personas", "Alumnos y personal", Icons.Default.PeopleAlt, MaterialTheme.colorScheme.tertiaryContainer, Modifier.weight(1f), onOpenStudents)
                 }
                 OutlinedButton(onClick = onOpenLoans, modifier = Modifier.fillMaxWidth().padding(top = 10.dp), shape = RoundedCornerShape(15.dp)) {
                     Icon(Icons.Default.History, contentDescription = null)
@@ -124,6 +124,31 @@ fun HomeScreen(
                     }
                 }
             }
+        } else if (role == UserRole.LIBRARIAN) {
+            item {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                    SummaryTile("Títulos", books.size.toString(), Modifier.weight(1f), "en catálogo")
+                    SummaryTile("Ejemplares", books.sumOf { it.totalCopies }.toString(), Modifier.weight(1f), "en total")
+                    SummaryTile("Préstamos", activeLoans.size.toString(), Modifier.weight(1f), "activos")
+                }
+            }
+            item {
+                SectionHeading("Accesos rápidos", "Tareas de mostrador")
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                    QuickActionCard("Devolver", "Escanear y registrar condición", Icons.Default.Contactless, MaterialTheme.colorScheme.tertiaryContainer, Modifier.weight(1f), onOpenScan)
+                    QuickActionCard("Catálogo", "Consultar o recibir ejemplares", Icons.Default.LibraryBooks, MaterialTheme.colorScheme.secondaryContainer, Modifier.weight(1f), onOpenCatalog)
+                }
+                OutlinedButton(onClick = onOpenStudents, modifier = Modifier.fillMaxWidth().padding(top = 10.dp), shape = RoundedCornerShape(15.dp)) {
+                    Icon(Icons.Default.PeopleAlt, contentDescription = null); Spacer(Modifier.width(8.dp)); Text("Gestionar alumnos")
+                }
+                OutlinedButton(onClick = onOpenLoans, modifier = Modifier.fillMaxWidth().padding(top = 10.dp), shape = RoundedCornerShape(15.dp)) {
+                    Icon(Icons.Default.History, contentDescription = null); Spacer(Modifier.width(8.dp)); Text("Consultar historial")
+                }
+            }
+            item { SectionHeading("Préstamos activos", "Ejemplares pendientes de devolución") }
+            if (activeLoans.isEmpty()) item { EmptyState("Todo al día", "No hay préstamos activos en este momento.") }
+            else items(activeLoans.take(5), key = { "librarian-${it.id}-${it.copyId}" }) { loan -> AdminLoanPreview(loan) }
         } else {
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
@@ -166,7 +191,7 @@ fun HomeScreen(
 }
 
 @Composable
-private fun SurpriseReadingCard(discoveredBook: BookEntity?, onDiscoverBook: () -> Unit) {
+private fun SurpriseReadingCard(discoveredBook: BookDto?, onDiscoverBook: () -> Unit) {
     Card(
         shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer)

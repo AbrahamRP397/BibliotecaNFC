@@ -55,7 +55,8 @@ fun StudentsScreen(
     onAddStudent: (String, String, String) -> Unit,
     onUpdateStudent: (StudentDto, String, Boolean, String) -> Unit,
     onDeactivateStudent: (StudentDto) -> Unit,
-    onOpenHistory: (String) -> Unit
+    onOpenHistory: (String) -> Unit,
+    modifier: Modifier = Modifier
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     var activeFilter by rememberSaveable { mutableStateOf("Todos") }
@@ -73,7 +74,7 @@ fun StudentsScreen(
         textMatch && statusMatch
     }
 
-    Column(modifier = Modifier.fillMaxSize()) {
+    Column(modifier = modifier.fillMaxSize()) {
         Column(modifier = Modifier.padding(horizontal = 18.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
