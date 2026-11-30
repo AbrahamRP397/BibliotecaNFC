@@ -136,18 +136,18 @@ class LibraryViewModel(
                     syncFromBackend()
                     _message.value = if (saved) "¡Bienvenido! Tu información está actualizada." else "Iniciaste sesión, pero no pudimos recordar la sesión en este dispositivo."
                 } catch (_: Exception) {
-                    _connectionStatus.value = "Conectado parcialmente"
+                    _connectionStatus.value = "Actualización pendiente"
                     _message.value = "Iniciaste sesión, pero no pudimos actualizar todos tus datos. Intenta actualizar más tarde."
                 }
             } catch (error: IOException) {
                 ApiAuthState.clear()
                 _connectionStatus.value = "Sin conexión"
                 _message.value = "No pudimos conectarnos. Revisa tu conexión e inténtalo de nuevo."
-            } catch (error: Exception) {
+            } catch (_: Exception) {
                 ApiAuthState.clear()
                 _userId.value = null
                 _connectionStatus.value = "Revisa tus datos"
-                _message.value = error.message ?: "No se pudo iniciar sesión. Revisa tus datos e inténtalo de nuevo."
+                _message.value = "No se pudo iniciar sesión. Revisa tu usuario y contraseña e inténtalo de nuevo."
             }
         }
     }
@@ -487,8 +487,8 @@ class LibraryViewModel(
                     val copy = requireBody(api.bindCopyTag(result.copyId, TagInputDto(result.payload)))
                     copyDao.upsert(copy.toEntity())
                     _message.value = "La etiqueta NFC quedó vinculada al ejemplar ${copy.id}."
-                } catch (error: Exception) {
-                    _message.value = "La etiqueta se escribió, pero no se pudo guardar su vínculo en el servidor. Revisa la conexión antes de usarla."
+                } catch (_: Exception) {
+                    _message.value = "La etiqueta se escribió, pero no pudimos registrarla. Revisa la conexión antes de usarla."
                 }
             }
             is NfcResult.Read -> resolveScannedTag(result.payload)
@@ -506,7 +506,7 @@ class LibraryViewModel(
                 copyDao.upsert(copy.toEntity())
                 _nfcAction.value = NfcAction.Idle
                 if (copy.tagPayload != null && copy.tagPayload != payload) {
-                    _message.value = "La etiqueta no corresponde al vínculo actual de este ejemplar."
+                    _message.value = "Esta etiqueta no pertenece a este libro. Pide ayuda en biblioteca."
                     return@launch
                 }
                 val currentCopyTag = payload == "EJEMPLAR:${copy.id}"
@@ -688,7 +688,9 @@ class LibraryViewModel(
     private fun showError(error: Exception, fallback: String) {
         if (error is IOException) _connectionStatus.value = "Sin conexión"
         val message = error.message.orEmpty()
-        _message.value = if (message.contains("HTTP", true) || message.contains("server", true) || message.contains("connection", true) || message.contains("timeout", true)) fallback else message.ifBlank { fallback }
+        val technicalDetail = listOf("HTTP", "server", "servidor", "connection", "timeout", "exception", "JSON", "SQL", "retrofit")
+            .any { message.contains(it, ignoreCase = true) }
+        _message.value = if (technicalDetail) fallback else message.ifBlank { fallback }
     }
 
     fun clearMessage() { _message.value = null }

@@ -74,7 +74,7 @@ fun ScanScreen(
                     Icon(Icons.Default.Contactless, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.padding(20.dp).height(46.dp))
                 }
                 Text(if (isReading) "Acerca el teléfono a la etiqueta" else "Listo para escanear", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.Bold)
-                Text(if (isLibrarian) "Cada etiqueta está vinculada a un ejemplar físico único." else "Cada etiqueta identifica un ejemplar; las existencias del título no sustituyen su estado individual.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimary, maxLines = 3)
+                Text(if (isLibrarian) "Escanea la etiqueta del libro para registrar su devolución." else "Escanea el libro que quieres solicitar. Te avisaremos si no está disponible.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimary, maxLines = 3)
                 Button(
                     onClick = onStartScan,
                     enabled = !isReading,
@@ -153,7 +153,7 @@ fun ScanScreen(
             }
         } else if (scannedCopy != null) {
             Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = RoundedCornerShape(15.dp)) {
-                Text("No se pudieron cargar los datos completos del ejemplar. Escanea de nuevo o revisa la conexión.", modifier = Modifier.fillMaxWidth().padding(13.dp), style = MaterialTheme.typography.bodyMedium)
+                Text("No pudimos mostrar los datos de este libro. Revisa tu conexión y vuelve a escanearlo.", modifier = Modifier.fillMaxWidth().padding(13.dp), style = MaterialTheme.typography.bodyMedium)
             }
         }
     }

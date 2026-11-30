@@ -213,7 +213,7 @@ fun CatalogScreen(
         AlertDialog(
             onDismissRequest = { deletingBook = null },
             title = { Text("Quitar título") },
-            text = { Text("El título se quitará del catálogo. El servidor validará si puede eliminarse.") },
+            text = { Text("El título no se podrá quitar mientras tenga ejemplares prestados.") },
             confirmButton = {
                 TextButton(onClick = { onDeleteBook(book.id); deletingBook = null }) { Text("Quitar") }
             },

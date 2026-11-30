@@ -74,7 +74,6 @@ fun LoginScreen(message: String?, onLogin: (String, String) -> Unit, isError: Bo
                 Button(onClick = { onLogin(identifier, password) }, enabled = identifier.isNotBlank() && password.isNotBlank(), modifier = Modifier.fillMaxWidth().height(54.dp), shape = RoundedCornerShape(16.dp)) {
                     Text("Iniciar sesión", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 }
-                Text("El perfil y las opciones disponibles se determinan de forma segura al iniciar sesión.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 message?.let { LoginNotice(it, isError) }
             }
         }
