@@ -34,7 +34,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -79,16 +78,16 @@ fun CatalogScreen(
     onDeleteBook: (Long) -> Unit
 ) {
     var query by rememberSaveable { mutableStateOf("") }
-    var categoryFilter by rememberSaveable { mutableStateOf("Todas") }
+    var categoryFilter by rememberSaveable { mutableStateOf<String?>(null) }
     var availabilityFilter by rememberSaveable { mutableStateOf("Todas") }
     var showAddDialog by remember { mutableStateOf(false) }
     var selectedBook by remember { mutableStateOf<BookDto?>(null) }
     var editingBook by remember { mutableStateOf<BookDto?>(null) }
     var deletingBook by remember { mutableStateOf<BookDto?>(null) }
-    val categories = listOf("Todas") + books.map { it.category }.distinct().sorted()
+    val categories: List<String?> = listOf(null) + books.map { it.category }.distinct().sorted()
     val filtered = books.filter { book ->
         val textMatches = query.isBlank() || listOf(book.title, book.author, book.category).any { it.contains(query, ignoreCase = true) }
-        val categoryMatches = categoryFilter == "Todas" || book.category == categoryFilter
+        val categoryMatches = categoryFilter == null || book.category == categoryFilter
         val availabilityMatches = when (availabilityFilter) {
             "Disponibles" -> book.availableCopies > 0
             "Prestados" -> book.totalCopies > book.availableCopies
@@ -119,14 +118,16 @@ fun CatalogScreen(
                 singleLine = true,
                 shape = RoundedCornerShape(16.dp)
             )
+            Text("Categoría", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 categories.forEach { category ->
-                    FilterChip(selected = categoryFilter == category, onClick = { categoryFilter = category }, label = { Text(category, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) })
+                    LibraryFilterChip(label = category?.let { "Categoría · $it" } ?: "Todas las categorías", selected = categoryFilter == category, onClick = { categoryFilter = category })
                 }
             }
+            Text("Disponibilidad", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("Todas", "Disponibles", "Prestados").forEach { status ->
-                    FilterChip(selected = availabilityFilter == status, onClick = { availabilityFilter = status }, label = { Text(status, maxLines = 1, softWrap = false) })
+                    LibraryFilterChip(label = status, selected = availabilityFilter == status, onClick = { availabilityFilter = status })
                 }
             }
             if (canManageCatalog) {
@@ -144,7 +145,18 @@ fun CatalogScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             if (filtered.isEmpty()) {
-                item { CatalogEmptyState(if (query.isBlank()) "El catálogo está vacío" else "No encontramos resultados", if (canManageCatalog) "Registra un título para comenzar." else "Prueba con otro título, autor o categoría.") }
+                item {
+                    if (books.isEmpty()) {
+                        CatalogEmptyState("El catálogo está vacío", if (canManageCatalog) "Registra un título para comenzar." else "Todavía no hay títulos disponibles.")
+                    } else {
+                        CatalogEmptyState(
+                            "No hay resultados con estos filtros",
+                            "Cambia la búsqueda o elimina los filtros para volver a ver el catálogo.",
+                            actionLabel = "Limpiar filtros",
+                            onAction = { query = ""; categoryFilter = null; availabilityFilter = "Todas" }
+                        )
+                    }
+                }
             }
             items(filtered, key = { it.id }) { book ->
                 CatalogBookCard(
@@ -400,12 +412,13 @@ private fun AddBookDialog(onDismiss: () -> Unit, onSave: (String, String, String
 }
 
 @Composable
-private fun CatalogEmptyState(title: String, message: String) {
+private fun CatalogEmptyState(title: String, message: String, actionLabel: String? = null, onAction: (() -> Unit)? = null) {
     Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
         Column(Modifier.fillMaxWidth().padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Icon(Icons.Default.Search, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
             Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(message, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            if (actionLabel != null && onAction != null) OutlinedButton(onClick = onAction) { Text(actionLabel) }
         }
     }
 }

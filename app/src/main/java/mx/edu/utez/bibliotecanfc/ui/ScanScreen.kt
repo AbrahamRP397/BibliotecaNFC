@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -21,6 +22,7 @@ import androidx.compose.material.icons.filled.Nfc
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -35,6 +37,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -71,8 +74,8 @@ fun ScanScreen(
                     Icon(Icons.Default.Contactless, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.padding(20.dp).height(46.dp))
                 }
                 Text(if (isReading) "Acerca el teléfono a la etiqueta" else "Listo para escanear", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.Bold)
-                Text(if (isLibrarian) "Cada etiqueta está vinculada a un ejemplar físico único." else "Cada etiqueta identifica un ejemplar; las existencias del título no sustituyen su estado individual.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimary.copy(alpha = .84f), maxLines = 3)
-                Button(onClick = onStartScan, enabled = !isReading, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), shape = RoundedCornerShape(15.dp)) {
+                Text(if (isLibrarian) "Cada etiqueta está vinculada a un ejemplar físico único." else "Cada etiqueta identifica un ejemplar; las existencias del título no sustituyen su estado individual.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimary, maxLines = 3)
+                Button(onClick = onStartScan, enabled = !isReading, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), shape = RoundedCornerShape(15.dp), colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.onPrimary, contentColor = MaterialTheme.colorScheme.primary)) {
                     Icon(Icons.Default.Nfc, contentDescription = null); Spacer(Modifier.width(8.dp)); Text(if (isReading) "Buscando etiqueta…" else "Iniciar escaneo")
                 }
                 if (isReading) OutlinedButton(onClick = onCancel, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(15.dp)) { Text("Cancelar") }
@@ -95,12 +98,18 @@ fun ScanScreen(
                     }
                     if (isLibrarian) {
                         Text("Condición al recibir", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            RadioButton(selected = condition == ReturnCondition.GOOD.wireValue, onClick = { condition = ReturnCondition.GOOD.wireValue })
+                        Row(
+                            modifier = Modifier.fillMaxWidth().selectable(selected = condition == ReturnCondition.GOOD.wireValue, role = Role.RadioButton, onClick = { condition = ReturnCondition.GOOD.wireValue }),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(selected = condition == ReturnCondition.GOOD.wireValue, onClick = null)
                             Text("Buen estado", modifier = Modifier.weight(1f))
                         }
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            RadioButton(selected = condition == ReturnCondition.DAMAGED.wireValue, onClick = { condition = ReturnCondition.DAMAGED.wireValue })
+                        Row(
+                            modifier = Modifier.fillMaxWidth().selectable(selected = condition == ReturnCondition.DAMAGED.wireValue, role = Role.RadioButton, onClick = { condition = ReturnCondition.DAMAGED.wireValue }),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(selected = condition == ReturnCondition.DAMAGED.wireValue, onClick = null)
                             Text("Con daño o detalles", modifier = Modifier.weight(1f))
                         }
                         OutlinedTextField(value = observations, onValueChange = { observations = it }, modifier = Modifier.fillMaxWidth(),

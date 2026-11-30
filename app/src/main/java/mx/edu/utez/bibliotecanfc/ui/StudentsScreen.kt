@@ -75,7 +75,7 @@ fun StudentsScreen(
     }
 
     Column(modifier = modifier.fillMaxSize()) {
-        Column(modifier = Modifier.padding(horizontal = 18.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(modifier = Modifier.padding(vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("Alumnos", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
@@ -94,9 +94,10 @@ fun StudentsScreen(
                 singleLine = true,
                 shape = RoundedCornerShape(16.dp)
             )
+            Text("Estado de la cuenta", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("Todos", "Activos", "Inactivos").forEach { option ->
-                    androidx.compose.material3.FilterChip(selected = activeFilter == option, onClick = { activeFilter = option }, label = { Text(option) })
+                    LibraryFilterChip(label = option, selected = activeFilter == option, onClick = { activeFilter = option })
                 }
             }
             Text("${filtered.size} ${if (filtered.size == 1) "alumno" else "alumnos"}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
@@ -104,7 +105,7 @@ fun StudentsScreen(
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 18.dp, end = 18.dp, bottom = 20.dp),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             if (filtered.isEmpty()) {
@@ -112,9 +113,16 @@ fun StudentsScreen(
                     Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                         Column(Modifier.fillMaxWidth().padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp)) {
                             Icon(Icons.Default.Person, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                            Text(if (query.isBlank()) "Aún no hay alumnos registrados" else "No encontramos alumnos", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, maxLines = 2)
-                            Text(if (query.isBlank()) "Agrega una cuenta para que pueda ingresar a la app." else "Prueba con otro nombre o matrícula.", color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, maxLines = 3)
-                            if (query.isBlank()) Button(onClick = { showAddDialog = true }) { Text("Agregar alumno") }
+                            Text(
+                                when { students.isEmpty() -> "Aún no hay alumnos registrados"; query.isNotBlank() -> "No encontramos alumnos"; else -> "No hay alumnos en este filtro" },
+                                style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, maxLines = 2
+                            )
+                            Text(
+                                when { students.isEmpty() -> "Agrega una cuenta para que pueda ingresar a la app."; query.isNotBlank() -> "Prueba con otro nombre o matrícula."; else -> "Cambia el filtro de estado o restablece los filtros." },
+                                color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, maxLines = 3
+                            )
+                            if (students.isEmpty()) Button(onClick = { showAddDialog = true }) { Text("Agregar alumno") }
+                            else OutlinedButton(onClick = { query = ""; activeFilter = "Todos" }) { Text("Restablecer filtros") }
                         }
                     }
                 }

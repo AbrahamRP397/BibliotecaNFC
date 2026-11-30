@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -123,9 +124,10 @@ private fun StaffScreen(
                 value = query, onValueChange = { query = it }, modifier = Modifier.fillMaxWidth(),
                 label = { Text("Buscar personal") }, placeholder = { Text("Nombre o usuario") }, singleLine = true, shape = RoundedCornerShape(16.dp)
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Estado de la cuenta", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("Todos", "Activos", "Inactivos").forEach { option ->
-                    FilterChip(selected = activeFilter == option, onClick = { activeFilter = option }, label = { Text(option) })
+                    LibraryFilterChip(label = option, selected = activeFilter == option, onClick = { activeFilter = option })
                 }
             }
             Text("${filtered.size} ${if (filtered.size == 1) "cuenta" else "cuentas"}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -140,9 +142,16 @@ private fun StaffScreen(
                     Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                         Column(Modifier.fillMaxWidth().padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Icon(Icons.Default.Badge, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                            Text(if (query.isBlank()) "Aún no hay personal registrado" else "No encontramos cuentas", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-                            Text(if (query.isBlank()) "Agrega una cuenta para otro administrador o bibliotecario." else "Prueba con otro nombre o usuario.", color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
-                            if (query.isBlank()) Button(onClick = { showAdd = true }) { Text("Agregar personal") }
+                            Text(
+                                when { staff.isEmpty() -> "Aún no hay personal registrado"; query.isNotBlank() -> "No encontramos cuentas"; else -> "No hay cuentas en este filtro" },
+                                style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center
+                            )
+                            Text(
+                                when { staff.isEmpty() -> "Agrega una cuenta para otro administrador o bibliotecario."; query.isNotBlank() -> "Prueba con otro nombre o usuario."; else -> "Cambia el filtro de estado o restablece los filtros." },
+                                color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center
+                            )
+                            if (staff.isEmpty()) Button(onClick = { showAdd = true }) { Text("Agregar personal") }
+                            else OutlinedButton(onClick = { query = ""; activeFilter = "Todos" }) { Text("Restablecer filtros") }
                         }
                     }
                 }

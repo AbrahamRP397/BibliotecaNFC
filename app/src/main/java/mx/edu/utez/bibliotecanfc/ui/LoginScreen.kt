@@ -17,6 +17,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoStories
 import androidx.compose.material.icons.filled.Book
+import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Button
@@ -42,7 +43,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 
 @Composable
-fun LoginScreen(message: String?, onLogin: (String, String) -> Unit) {
+fun LoginScreen(message: String?, onLogin: (String, String) -> Unit, isError: Boolean = false) {
     var identifier by rememberSaveable { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var passwordVisible by remember { mutableStateOf(false) }
@@ -57,7 +58,7 @@ fun LoginScreen(message: String?, onLogin: (String, String) -> Unit) {
                 }
                 Spacer(Modifier.height(12.dp))
                 Text("Tu biblioteca,\na un toque de distancia", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.Bold)
-                Text("Consulta títulos y mantén tus préstamos al día.", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onPrimary.copy(alpha = .84f))
+                Text("Consulta títulos y mantén tus préstamos al día.", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onPrimary)
             }
         }
         Card(Modifier.fillMaxWidth().padding(horizontal = 18.dp).padding(top = 22.dp, bottom = 24.dp), shape = RoundedCornerShape(26.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), elevation = CardDefaults.cardElevation(2.dp)) {
@@ -74,18 +75,20 @@ fun LoginScreen(message: String?, onLogin: (String, String) -> Unit) {
                     Text("Iniciar sesión", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 }
                 Text("El perfil y las opciones disponibles se determinan de forma segura al iniciar sesión.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                message?.let { LoginNotice(it) }
+                message?.let { LoginNotice(it, isError) }
             }
         }
     }
 }
 
 @Composable
-private fun LoginNotice(message: String) {
-    Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = RoundedCornerShape(14.dp)) {
+private fun LoginNotice(message: String, isError: Boolean) {
+    val container = if (isError) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.secondaryContainer
+    val content = if (isError) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSecondaryContainer
+    Surface(color = container, shape = RoundedCornerShape(14.dp)) {
         Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Default.Book, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-            Text(message, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+            Icon(if (isError) Icons.Default.ErrorOutline else Icons.Default.Book, contentDescription = null, tint = content)
+            Text(message, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = content)
         }
     }
 }

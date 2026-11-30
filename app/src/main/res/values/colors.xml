@@ -1,6 +1,7 @@
 <resources>
     <color name="library_navy">#1A2E50</color>
     <color name="library_green">#008770</color>
+    <color name="library_green_accessible">#007F68</color>
     <color name="library_background">#F3F6F9</color>
     <color name="library_ink">#152839</color>
 </resources>

@@ -21,7 +21,6 @@ import androidx.compose.material.icons.filled.History
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -78,9 +77,10 @@ fun LoansScreen(
             if (canViewAllLoans && filterStudent != null) {
                 OutlinedButton(onClick = onShowAll, shape = RoundedCornerShape(14.dp)) { Text("Ver historial completo") }
             }
+            Text("Estado del préstamo", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("Activos", "Devueltos", "Todos").forEach { option ->
-                    FilterChip(selected = filter == option, onClick = { filter = option }, label = { Text(option) })
+                    LibraryFilterChip(label = option, selected = filter == option, onClick = { filter = option })
                 }
             }
         }

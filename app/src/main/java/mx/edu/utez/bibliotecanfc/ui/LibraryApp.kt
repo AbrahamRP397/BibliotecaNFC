@@ -56,7 +56,7 @@ import kotlinx.coroutines.launch
 
 @Composable
 private fun libraryColorScheme(dark: Boolean): ColorScheme {
-    val green = colorResource(R.color.library_green)
+    val green = colorResource(R.color.library_green_accessible)
     val navy = colorResource(R.color.library_navy)
     val background = colorResource(R.color.library_background)
     return if (dark) darkColorScheme(
@@ -117,7 +117,11 @@ fun LibraryApp(viewModel: LibraryViewModel, darkTheme: Boolean, onDarkThemeChang
                     CircularProgressIndicator(); Text("Revisando tu sesión…", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-        } else if (userId == null) LoginScreen(message = message, onLogin = viewModel::login)
+        } else if (userId == null) LoginScreen(
+            message = message,
+            onLogin = viewModel::login,
+            isError = message != null && connectionStatus in setOf("Revisa tus datos", "Sin conexión")
+        )
         else {
             ShakeDetector(onShake = { if (role == UserRole.STUDENT) viewModel.discoverBook() else viewModel.refreshLocalCatalog() })
             val tabs = when (role) {
@@ -186,19 +190,19 @@ private fun roleLabel(role: UserRole) = when (role) { UserRole.ADMIN -> "Adminis
 private fun ProfileScreen(userId: String, role: UserRole, connectionStatus: String, darkTheme: Boolean, onDarkThemeChange: (Boolean) -> Unit, loanNotificationsEnabled: Boolean, onLoanNotificationsChange: (Boolean) -> Unit, onLogout: () -> Unit) {
     androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(14.dp)) {
         Text("Ajustes", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        androidx.compose.material3.Card { androidx.compose.foundation.layout.Column(Modifier.padding(18.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+        androidx.compose.material3.Card(Modifier.fillMaxWidth()) { androidx.compose.foundation.layout.Column(Modifier.padding(18.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
             Text(roleLabel(role), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             Text(if (role == UserRole.STUDENT) "Matrícula: $userId" else "Usuario: $userId", maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text("Estado de conexión: $connectionStatus", color = MaterialTheme.colorScheme.onSurfaceVariant)
         } }
-        androidx.compose.material3.Card { androidx.compose.foundation.layout.Column(Modifier.padding(18.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+        androidx.compose.material3.Card(Modifier.fillMaxWidth()) { androidx.compose.foundation.layout.Column(Modifier.padding(18.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
             Text("Apariencia", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                 androidx.compose.foundation.layout.Column(Modifier.weight(1f)) { Text("Tema oscuro", fontWeight = FontWeight.Medium); Text("Se guarda solo en este dispositivo.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall) }
                 Switch(checked = darkTheme, onCheckedChange = onDarkThemeChange)
             }
         } }
-        if (role == UserRole.STUDENT) androidx.compose.material3.Card { androidx.compose.foundation.layout.Column(Modifier.padding(18.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+        if (role == UserRole.STUDENT) androidx.compose.material3.Card(Modifier.fillMaxWidth()) { androidx.compose.foundation.layout.Column(Modifier.padding(18.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
             Text("Avisos de préstamos", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             Text("Recibe avisos aproximadamente un día antes y al vencimiento.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
             androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
