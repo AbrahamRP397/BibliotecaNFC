@@ -106,7 +106,12 @@ class MainActivity : ComponentActivity() {
 
     private fun handleTag(tag: Tag) {
         if (!tagHandled.compareAndSet(false, true)) return
-        when (val action = activeNfcAction) {
+        // Una etiqueta puede generar varias detecciones mientras permanece pegada.
+        // Detener el modo lector antes de procesarla evita reintentos y diálogos NFC repetidos.
+        val action = activeNfcAction
+        activeNfcAction = NfcAction.Idle
+        runOnUiThread { disableReaderMode() }
+        when (action) {
             NfcAction.Idle -> Unit
             NfcAction.ReadCopy -> {
                 val payload = readTextPayload(tag) ?: ""

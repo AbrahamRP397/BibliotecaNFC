@@ -81,6 +81,7 @@ private fun libraryColorScheme(dark: Boolean): ColorScheme {
 fun LibraryApp(viewModel: LibraryViewModel, darkTheme: Boolean, onDarkThemeChange: (Boolean) -> Unit) {
     MaterialTheme(colorScheme = libraryColorScheme(darkTheme)) {
         val books by viewModel.books.collectAsState()
+        val copiesByBook by viewModel.copiesByBook.collectAsState()
         val loans by viewModel.loans.collectAsState()
         val students by viewModel.students.collectAsState()
         val staff by viewModel.staff.collectAsState()
@@ -156,7 +157,9 @@ fun LibraryApp(viewModel: LibraryViewModel, darkTheme: Boolean, onDarkThemeChang
                             onDiscoverBook = viewModel::discoverBook, onRefresh = viewModel::refreshLocalCatalog)
                         LibraryTab.CATALOG -> CatalogScreen(books = books, canManageCatalog = role != UserRole.STUDENT,
                             canAddCopy = role != UserRole.STUDENT, onAddBook = viewModel::addBook,
-                            onAddCopy = viewModel::addCopy, onUpdateBook = viewModel::updateBook, onDeleteBook = viewModel::deleteBook)
+                            onAddCopy = viewModel::addCopy, copiesByBook = copiesByBook,
+                            onLoadCopies = viewModel::loadCopies, onRewriteCopyTag = viewModel::rewriteCopyTag,
+                            onUpdateBook = viewModel::updateBook, onDeleteBook = viewModel::deleteBook)
                         LibraryTab.SCAN -> if (role == UserRole.STUDENT || role == UserRole.LIBRARIAN) ScanScreen(
                             mode = mode, isLibrarian = role == UserRole.LIBRARIAN, nfcAction = nfcAction,
                             scannedCopy = scannedCopy, scannedBook = scannedBook, returnReceipt = returnReceipt,

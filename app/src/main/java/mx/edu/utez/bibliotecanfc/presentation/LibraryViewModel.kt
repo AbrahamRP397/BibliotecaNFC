@@ -76,6 +76,8 @@ class LibraryViewModel(
     val students: StateFlow<List<StudentDto>> = _students.asStateFlow()
     private val _staff = MutableStateFlow<List<StaffDto>>(emptyList())
     val staff: StateFlow<List<StaffDto>> = _staff.asStateFlow()
+    private val _copiesByBook = MutableStateFlow<Map<Long, List<CopyDto>>>(emptyMap())
+    val copiesByBook: StateFlow<Map<Long, List<CopyDto>>> = _copiesByBook.asStateFlow()
     private val _loanFilterStudent = MutableStateFlow<String?>(null)
     val loanFilterStudent: StateFlow<String?> = _loanFilterStudent.asStateFlow()
     private val _userId = MutableStateFlow<String?>(null)
@@ -305,6 +307,25 @@ class LibraryViewModel(
                 showError(error, "No se pudo agregar el ejemplar.")
             }
         }
+    }
+
+    fun loadCopies(bookId: Long) {
+        if (_role.value == UserRole.STUDENT) return
+        viewModelScope.launch {
+            try {
+                val copies = requireBody(api.listCopies(bookId))
+                _copiesByBook.value = _copiesByBook.value + (bookId to copies)
+            } catch (error: Exception) {
+                showError(error, "No se pudieron cargar los ejemplares.")
+            }
+        }
+    }
+
+    /** Regraba la etiqueta esperada para una copia ya existente. */
+    fun rewriteCopyTag(copyId: Long) {
+        if (_role.value != UserRole.ADMIN && _role.value != UserRole.LIBRARIAN) return
+        _nfcAction.value = NfcAction.WriteCopy(copyId)
+        _message.value = "Acerca una etiqueta NFC escribible para el ejemplar $copyId."
     }
 
     fun updateBook(bookId: Long, title: String, author: String, category: String, coverBytes: ByteArray?, removeCover: Boolean) {

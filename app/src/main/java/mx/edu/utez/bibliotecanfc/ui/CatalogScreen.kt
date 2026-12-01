@@ -58,6 +58,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import mx.edu.utez.bibliotecanfc.data.BookDto
+import mx.edu.utez.bibliotecanfc.data.CopyDto
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -73,6 +74,9 @@ fun CatalogScreen(
     canAddCopy: Boolean,
     onAddBook: (String, String, String, ByteArray?) -> Unit,
     onAddCopy: (Long) -> Unit,
+    copiesByBook: Map<Long, List<CopyDto>>,
+    onLoadCopies: (Long) -> Unit,
+    onRewriteCopyTag: (Long) -> Unit,
     onUpdateBook: (Long, String, String, String, ByteArray?, Boolean) -> Unit,
     onDeleteBook: (Long) -> Unit
 ) {
@@ -179,7 +183,7 @@ fun CatalogScreen(
                     canAddCopy = canAddCopy,
                     onAddCopy = { onAddCopy(book.id) },
                     onDelete = { deletingBook = book },
-                    onOpenDetails = { selectedBook = book }
+                    onOpenDetails = { selectedBook = book; onLoadCopies(book.id) }
                 )
             }
         }
@@ -195,6 +199,8 @@ fun CatalogScreen(
         BookDetailsDialog(
             book = book,
             canManageCatalog = canManageCatalog,
+            copies = copiesByBook[book.id].orEmpty(),
+            onRewriteCopyTag = onRewriteCopyTag,
             onEditBook = { selectedBook = null; editingBook = book },
             onDismiss = { selectedBook = null }
         )
@@ -252,7 +258,14 @@ private fun CatalogBookCard(book: BookDto, canManageCatalog: Boolean, canAddCopy
 }
 
 @Composable
-private fun BookDetailsDialog(book: BookDto, canManageCatalog: Boolean, onEditBook: () -> Unit, onDismiss: () -> Unit) {
+private fun BookDetailsDialog(
+    book: BookDto,
+    canManageCatalog: Boolean,
+    copies: List<CopyDto>,
+    onRewriteCopyTag: (Long) -> Unit,
+    onEditBook: () -> Unit,
+    onDismiss: () -> Unit
+) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Información del título") },
@@ -262,7 +275,27 @@ private fun BookDetailsDialog(book: BookDto, canManageCatalog: Boolean, onEditBo
                 Text("Autor: ${book.author}")
                 Text("Categoría: ${book.category}")
                 Text("Disponibilidad: ${book.availableCopies} ejemplares disponibles de ${book.totalCopies}")
-                Text("Los estados y etiquetas se administran por ejemplar.")
+                Text("Ejemplares físicos", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                if (copies.isEmpty()) {
+                    Text("Cargando ejemplares…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                } else {
+                    copies.forEach { copy ->
+                        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+                            Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Text("Ejemplar ${copy.id}", fontWeight = FontWeight.Bold)
+                                Text(if (copy.available) "Disponible" else "Prestado", color = if (copy.available) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
+                                Text("NFC: ${copy.tagPayload ?: "Sin vincular"}", style = MaterialTheme.typography.bodySmall)
+                                if (canManageCatalog) {
+                                    OutlinedButton(onClick = { onRewriteCopyTag(copy.id) }, modifier = Modifier.fillMaxWidth()) {
+                                        Icon(Icons.Default.Nfc, contentDescription = null)
+                                        Spacer(Modifier.width(8.dp))
+                                        Text("Regrabar etiqueta NFC")
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
                 if (canManageCatalog) {
                     OutlinedButton(onClick = onEditBook, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
                         Icon(Icons.Default.AddPhotoAlternate, contentDescription = null)
